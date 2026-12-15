@@ -22,25 +22,34 @@ Inspired by, and an alternative to, the [ACCESS][] library, and [SERAPEUM][]'s
 
 ## Usage
 
-Reference a place by the sequence of place identifiers in desending order, using
-the `ref` function or the `$` convenience macro. Referenced places are typically
-SETF-able where it makes sense for them to be so.
+Reference a place by the sequence of place identifiers in descending order,
+using the `ref` function or the `$` convenience macro. Both read places; neither
+is SETF-able yet.
 
 Support is included for the following types:
 
-- arbitrary place names identified by symbol or string
-- symbol values, lexical and dynamic, by package
-- symbol p-list values
-- pathname components to navigate directories and files like any other structured data
-- CLOS objects and slot values, with or without accessor functions
-- structs and struct slots by key
+- symbols in a package, by symbol: `ref` answers a pseudosymbol whose `:name`,
+  `:package`, `:package-name`, `:value`, `:function` and p-list properties can
+  be referenced in turn (dynamic values only; a lexical binding has no
+  symbol value to read)
+- symbol p-list values, by symbol or name, looked up under the keyword of that
+  name
+- CLOS objects and slot values, by slot name as symbol or string, with or
+  without accessor functions
 - hash-tables by key
 - p-lists by key
 - a-lists by key
-- proper lists by index
+- other proper lists by element: `ref` answers the tail of the list that
+  starts at the first matching element
 - vectors by index
 - arrays by indices
 - series objects by selection, index, range, or function-key
+
+Pathname components, structs by slot key and proper lists by index are not
+supported yet.
+
+When a symbol or string names nothing, `ref` interns nothing: it answers
+`NIL` (or `:NOT-FOUND` for a package or hash table) instead.
 
 To extend for your custom data types, specialize the generic function `%ref`.
 
@@ -59,7 +68,9 @@ Then in your favourite REPL:
 ### Association Lists
 
 Association Lists allow lookups by quoted-symbol or name-string. Note that the
-name-string is case-sensitive.
+name-string is case-sensitive, and names a symbol only where that symbol is
+accessible in the current package (`*PACKAGE*`): the lookups below are made
+with `*PACKAGE*` set to the package that read `*ALIST*`.
 
 Keyword-symbol lookup for Association Lists is not presently supported, but may
 be in a future update.
@@ -156,26 +167,50 @@ Arrays allow lookup by a list of indices.
 => 4
 ```
 
+## Running the Tests
+
+The tests use [cl-falsify][], which is not in Quicklisp yet: clone it into
+`~/quicklisp/local-projects/` first. Then:
+
+```lisp
+(ql:quickload "generalized-reference/test")
+(asdf:test-system "generalized-reference")
+```
+
+Each test states the prediction it could falsify and records its seed, so any
+failure can be replayed. Passing results mean the predictions survived the
+trials run: they are corroborated, not proven.
+
+[cl-falsify]: https://github.com/thephoeron/cl-falsify
+
 ## Platform Support
 
-This library has been built and tested successfully on macOS using the following
-Lisp implementations:
+CI runs the test suite on GitHub Actions for every push and pull request that
+changes Lisp code, a system definition or the CI itself, on Ubuntu 24.04
+(x86-64), with each Lisp installed from its most recent binary release:
 
-- LispWorks 8.0.1 (64-bit)
-- Allegro CL 10.1
-- SBCL 2.2.5
-- Clozure-CL 1.12.1
-- GNU CLISP 2.49.92
-- ECL 21.2.1
-- ABCL 1.9.0
+| Implementation | Version | Result |
+|----------------|---------|--------|
+CI-TABLE
 
-And *does not build* due to dependency failure on:
+Only SBCL's result decides whether a CI run passes; each of the others shows
+its own pass or fail. GCL is not tested, because Quicklisp does not support it.
 
-- CLASP CL 1.0.0
+Locally, 1.0.4 passes all tests on SBCL 2.6.11 and ECL 21.2.1 (x86-64 Linux).
+
+Release 1.0.3 was also reported to build on macOS with LispWorks 8.0.1,
+Allegro CL 10.1, Clozure CL 1.12.1, GNU CLISP 2.49.92 and ABCL 1.9.0, and not to
+build on CLASP CL 1.0.0; these have not been rechecked for 1.0.4.
+
+## About this release
+
+Release 1.0.4 (bug fixes, the cl-falsify test suite and CI) was written by
+Claude (Anthropic's AI model), orchestrated by "the Phoeron" Colin J.E. Lupton,
+who maintains the library. See [CHANGELOG.md](./CHANGELOG.md).
 
 ## License
 
-Copyright &copy; 2022, "the Phoeron" Colin J.E. Lupton
+Copyright &copy; 2022--2026, "the Phoeron" Colin J.E. Lupton
 
 Released under the MIT License. See [generalized-reference/LICENSE](./LICENSE)
 for more information.
