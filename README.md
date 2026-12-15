@@ -246,10 +246,10 @@ changes Lisp code, a system definition or the CI itself, on Ubuntu 24.04
 
 | Implementation | Version | Result |
 |----------------|---------|--------|
-| SBCL | 2.6.11 (sbcl.org binary release) | passes: 39 tests, 4261 trials |
-| Clozure CL | 1.14 (binary release) | passes: 39 tests, 4261 trials |
-| ECL | 21.2.1 (Ubuntu's package; ECL publishes no Linux binaries) | passes: 39 tests, 4261 trials |
-| ABCL | 1.9.2 (abcl.org binary release, on OpenJDK 17.0.21.1) | passes: 39 tests, 4261 trials |
+| SBCL | 2.6.11 (sbcl.org binary release) | passes: 54 tests, 5021 trials |
+| Clozure CL | 1.14 (binary release) | passes: 54 tests, 5021 trials |
+| ECL | 21.2.1 (Ubuntu's package; ECL publishes no Linux binaries) | passes: 54 tests, 5021 trials |
+| ABCL | 1.9.2 (abcl.org binary release, on OpenJDK 17.0.21.1) | passes: 54 tests, 5021 trials |
 
 Clasp, CLISP and CMUCL are not in CI for now: the test system does not load
 on them because of its dependency serapeum, which fails to compile on Clasp
