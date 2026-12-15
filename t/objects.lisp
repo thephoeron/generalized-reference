@@ -70,12 +70,14 @@
 
 (deftest package-symbol-cells
     (:suite objects :trials 150 :evidence (:max-failure-rate 1/50)
-     :claim "Any symbol of COMMON-LISP answers its name, package, value cell and function cell, :NOT-BOUND for an empty cell")
+     :claim "Any symbol of COMMON-LISP answers its name, home package, value cell and function cell, :NOT-BOUND for an empty cell")
   (with-factors ((symbol (cl-symbols)))
     (let ((psym (ref (find-package :common-lisp) symbol)))
       (expect-equal (symbol-name symbol) (ref psym :name))
-      (expect-equal "COMMON-LISP" (ref psym :package-name))
-      (expect (eq (find-package :common-lisp) (ref psym :package)))
+      ;; An implementation may give an external COMMON-LISP symbol another home
+      ;; package: on CLISP, CLASS lives in CLOS.
+      (expect-equal (package-name (symbol-package symbol)) (ref psym :package-name))
+      (expect (eq (symbol-package symbol) (ref psym :package)))
       (expect-equal (symbol-name symbol) (ref psym "NAME"))
       (if (boundp symbol)
           (expect (eql (symbol-value symbol) (ref psym :value)))

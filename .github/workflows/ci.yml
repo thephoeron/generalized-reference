@@ -1,4 +1,4 @@
-# Run the generalized-reference test suite (cl-falsify) on seven Common
+# Run the generalized-reference test suite (cl-falsify) on six Common
 # Lisp implementations, each installed from its most recent binary
 # release.  Each implementation is its own job, so each shows its own
 # result; only SBCL's job decides whether the run passes (the others have
@@ -37,7 +37,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lisp: [sbcl, ccl, ecl, abcl, clasp, clisp, cmucl]
+        lisp: [sbcl, ccl, ecl, abcl, clisp, cmucl]
+        # Clasp is left out until SERIES compiles there (#10).
     steps:
       - name: Check out generalized-reference
         uses: actions/checkout@v4
