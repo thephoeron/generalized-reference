@@ -24,4 +24,29 @@
                trivial-types
                series)
   :serial nil
-  :components ((:file "generalized-reference")))
+  :components ((:file "generalized-reference"))
+  :in-order-to ((test-op (test-op "generalized-reference/test"))))
+
+(defsystem generalized-reference/test
+  :description "The cl-falsify test suite for GENERALIZED-REFERENCE."
+  :author "\"the Phoeron\" Colin J.E. Lupton"
+  :mailto "thephoeron@protonmail.com"
+  :version (:read-file-form "VERSION")
+  :license "MIT"
+  :depends-on (generalized-reference
+               series
+               serapeum
+               cl-falsify)
+  :serial t
+  :components ((:module "t"
+                :serial t
+                :components ((:file "package")
+                             (:file "suite")
+                             (:file "lists")
+                             (:file "containers")
+                             (:file "objects")
+                             (:file "series")
+                             (:file "interface")
+                             (:file "hardening"))))
+  :perform (test-op (op c)
+             (uiop:symbol-call :cl-falsify :test-system "GENERALIZED-REFERENCE-TEST:ALL")))
