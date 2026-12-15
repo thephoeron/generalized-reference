@@ -47,6 +47,6 @@
                              (:file "objects")
                              (:file "series")
                              (:file "interface")
-                             (:file "hardening"))))
+                             (:file "hardening") (:file "setf"))))
   :perform (test-op (op c)
              (uiop:symbol-call :cl-falsify :test-system "GENERALIZED-REFERENCE-TEST:ALL")))
