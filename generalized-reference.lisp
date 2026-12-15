@@ -192,3 +192,192 @@ method applicable to OBJECT, as a slot reader is."
 (defmacro $ (&rest references)
   "Convenience macro for generalized reference."
   `(ref ,@references))
+
+;;; SETF.  (SETF (REF place key...) value) changes the place that REF reads.
+;;; The last key is set by %PUT, which answers the container afterwards:
+;;; usually the same object, changed in place, but a new list when a key is
+;;; added to a p-list or a-list, since the key goes at the front, as with
+;;; (SETF GETF).  The new list is then stored back into the place it came
+;;; from, so the first argument to REF has to be a place when keys are
+;;; added to lists.  To make your own types SETF-able, specialize
+;;; (SETF %REF).
+
+(defgeneric (setf %ref) (value alice rabbit-hole)
+  (:documentation "Set the place that %REF reads in ALICE under RABBIT-HOLE to VALUE.
+Answers VALUE.  Specialize it to make REF SETF-able for your own types."))
+
+(defun writer-applies-p (name value object)
+  "True if (SETF NAME) is a generic function with a method for VALUE and
+OBJECT, so it can be used as the slot's writer."
+  (let ((writer (list 'setf name)))
+    (when (fboundp writer)
+      (let ((function (fdefinition writer)))
+        (and (typep function 'generic-function)
+             (compute-applicable-methods function (list value object))
+             t)))))
+
+(defun store-symbol (psym)
+  "The symbol that PSYM, a pseudosymbol, was made from."
+  (multiple-value-bind (symbol status)
+      (find-symbol (pseudosymbol-name psym) (pseudosymbol-package-name psym))
+    (if status
+        symbol
+        (error "~A is no longer in package ~A." (pseudosymbol-name psym)
+               (pseudosymbol-package-name psym)))))
+
+(defmethod (setf %ref) (value (psym pseudosymbol) (sym symbol))
+  (let ((symbol (store-symbol psym)))
+    (case (find-keyword (symbol-name sym))
+      (:value (setf (symbol-value symbol) value
+                    (pseudosymbol-value psym) value))
+      (:function (setf (fdefinition symbol) value
+                       (pseudosymbol-function psym) value))
+      ((:name :package :package-name)
+       (error "The ~A of a symbol can't be set through REF." sym))
+      (otherwise (setf (get symbol sym) value
+                       (pseudosymbol-plist psym) (symbol-plist symbol))
+                 value))))
+
+(defmethod (setf %ref) (value (psym pseudosymbol) (sym-name string))
+  (setf (%ref psym (intern sym-name :keyword)) value))
+
+(defmethod (setf %ref) (value (store standard-object) (slot-name symbol))
+  (if (writer-applies-p slot-name value store)
+      (funcall (fdefinition (list 'setf slot-name)) value store)
+      (setf (slot-value store slot-name) value)))
+
+(defmethod (setf %ref) (value (store standard-object) (slot-name string))
+  (let ((slots (mapcar #'slot-definition-name (class-slots (class-of store)))))
+    (setf (%ref store
+                (multiple-value-bind (symbol found) (find-name slot-name)
+                  (cond ((and found (member symbol slots)) symbol)
+                        ((find slot-name slots :key #'symbol-name :test #'string=))
+                        ;; No such slot: SLOT-MISSING, as when reading.
+                        (t (make-symbol slot-name)))))
+          value)))
+
+(defmethod (setf %ref) (value (store hash-table) (hash-key t))
+  (setf (gethash hash-key store) value))
+
+(defmethod (setf %ref) (value (store vector) (index integer))
+  (setf (aref store index) value))
+
+(defmethod (setf %ref) (value (store array) (indices sequence))
+  (setf (apply #'aref store (coerce indices 'list)) value))
+
+(defmethod (setf %ref) (value (store symbol) (prop symbol))
+  (setf (get store (intern (symbol-name prop) :keyword)) value))
+
+(defmethod (setf %ref) (value (store structure-object) key)
+  (declare (ignore value key))
+  (error "~:[A structure~;A series~] can't be set through REF." (series-p store)))
+
+(defun plist-tail (plist &rest keys)
+  "The tail of PLIST that starts at the first of KEYS present in it, tried in order."
+  (loop for key in keys
+          thereis (loop for tail on plist by #'cddr
+                        when (eq (car tail) key) return tail)))
+
+(defun plist-key (plist key)
+  "The tail of PLIST holding KEY, a symbol or string, found as reading finds it."
+  (etypecase key
+    (symbol (multiple-value-bind (keyword found) (find-keyword (symbol-name key))
+              (if found (plist-tail plist keyword key) (plist-tail plist key))))
+    (string (multiple-value-bind (keyword found) (find-keyword key)
+              (and found (plist-tail plist keyword))))))
+
+(defun alist-key (alist key)
+  "The pair in ALIST holding KEY, a symbol or string, found as reading finds it."
+  (etypecase key
+    (symbol (assoc key alist))
+    (string (multiple-value-bind (symbol found) (find-name key)
+              (and found (assoc symbol alist))))))
+
+(defun put-list (list key value &optional (add t))
+  "Set KEY to VALUE in LIST, a p-list or a-list, and answer the list: LIST
+itself when KEY was present, or a new list with KEY added at the front.  A
+missing key given as a string becomes a keyword in a p-list and a symbol in
+*PACKAGE* in an a-list."
+  (cond ((property-list-p list)
+         (let ((tail (plist-key list key)))
+           (cond (tail (setf (cadr tail) value) list)
+                 ((not add) (missing-key list key))
+                 (t (list* (if (stringp key) (intern key :keyword) key) value list)))))
+        ((proper-alist-p list)
+         (let ((pair (alist-key list key)))
+           (cond (pair (setf (cdr pair) value) list)
+                 ((not add) (missing-key list key))
+                 (t (acons (if (stringp key) (intern key) key) value list)))))
+        (t (error "~S is neither a p-list nor an a-list, so ~S can't be set in it."
+                  list key))))
+
+(defgeneric %put (store key value)
+  (:documentation "Set KEY in STORE to VALUE; answer STORE, or the new container
+that replaces it.")
+  (:method (store key value)
+    (setf (%ref store key) value)
+    store)
+  (:method ((store symbol) key value)
+    (declare (ignore value))
+    (when (member store '(:not-found :not-bound :not-series-object :not-series-element
+                              :not-series-elements :not-series-choice))
+      (error "Nothing holds ~S: the reference before it answered ~S." key store))
+    (call-next-method))
+  (:method ((store list) (key symbol) value) (put-list store key value))
+  (:method ((store list) (key string) value) (put-list store key value)))
+
+(defun missing-key (list key)
+  (error "~S is not in ~S; only SETF of REF can add it, because adding makes a new list."
+         key list))
+
+(defmethod (setf %ref) (value (store list) (key symbol))
+  (put-list store key value nil)
+  value)
+
+(defmethod (setf %ref) (value (store list) (key string))
+  (put-list store key value nil)
+  value)
+
+(defparameter +standard-places+
+  '(aref bit car cdr caar cadr cdar cddr caaar caadr cadar caddr cdaar cdadr
+    cddar cdddr caaaar caaadr caadar caaddr cadaar cadadr caddar cadddr cdaaar
+    cdaadr cdadar cdaddr cddaar cddadr cdddar cddddr char class-name
+    compiler-macro-function documentation eighth elt fdefinition fifth
+    fill-pointer find-class first fourth get getf gethash ldb mask-field
+    logical-pathname-translations macro-function ninth nth readtable-case rest
+    row-major-aref sbit schar second seventh sixth slot-value subseq svref
+    symbol-function symbol-plist symbol-value tenth third the)
+  "Operators of the COMMON-LISP package that name places.")
+
+(defun place-form-p (form env)
+  "True if FORM can be stored into: a variable, or a call to a standard
+accessor or to any operator outside the COMMON-LISP package."
+  (let ((form (macroexpand form env)))
+    (typecase form
+      (symbol (and form (not (constantp form env))))
+      (cons (and (symbolp (car form))
+                 (or (not (eq (symbol-package (car form)) (find-package :cl)))
+                     (member (car form) +standard-places+))))
+      (t nil))))
+
+(define-setf-expander ref (store &rest keys &environment env)
+  (when (null keys)
+    (error "SETF of REF needs a key after the place."))
+  (let ((parent (if (cdr keys) `(ref ,store ,@(butlast keys)) store))
+        (key (gensym "KEY")) (new (gensym "NEW")) (old (gensym "OLD")))
+    (multiple-value-bind (vars vals stores setter getter)
+        (if (or (cdr keys) (place-form-p store env))
+            (get-setf-expansion parent env)
+            (let ((tmp (gensym "STORE")) (changed (gensym "CHANGED")))
+              (values (list tmp) (list store) (list changed)
+                      `(error "~S is not a place, so ~S can't be added to it."
+                              ',store ,key)
+                      tmp)))
+      (values (append vars (list key))
+              (append vals (list (car (last keys))))
+              (list new)
+              `(let* ((,old ,getter)
+                      (,(car stores) (%put ,old ,key ,new)))
+                 (unless (eq ,(car stores) ,old) ,setter)
+                 ,new)
+              `(%ref ,getter ,key)))))
