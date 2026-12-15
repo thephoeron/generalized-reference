@@ -16,6 +16,10 @@
 (asdf:load-system "generalized-reference" :force '("generalized-reference"))
 (declaim (optimize (sb-cover:store-coverage-data 0)))
 (ql:quickload "generalized-reference/test" :silent t)
+;; Recompile the tests so that SETF of REF expands under coverage, not from cached FASLs.
+;; SERIES warns about its own expansions in t/series.lisp, as it does under QL:QUICKLOAD.
+(let ((uiop:*compile-file-failure-behaviour* :warn))
+  (asdf:load-system "generalized-reference/test" :force (list "generalized-reference/test")))
 (cl-falsify:run 'generalized-reference-test:all)
 (sb-cover:report (merge-pathnames "coverage/" (uiop:getcwd)))
 (uiop:quit 0)
