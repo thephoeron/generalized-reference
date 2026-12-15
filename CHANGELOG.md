@@ -39,7 +39,8 @@ README describes; lookups that worked in 1.0.3 answer as before.
 - A test suite on [cl-falsify](https://github.com/thephoeron/cl-falsify): 39
   tests, every exported symbol covered, 100% of branches reached on SBCL
   (`sb-cover`). Run it with `(asdf:test-system "generalized-reference")`.
-- GitHub Actions CI on seven Common Lisp implementations.
+- GitHub Actions CI on SBCL, Clozure CL, ECL and ABCL. Clasp, CLISP and CMUCL
+  are left out until serapeum and bordeaux-threads load there (#4, #5, #6).
 
 ### Changed
 

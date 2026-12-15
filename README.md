@@ -191,13 +191,19 @@ changes Lisp code, a system definition or the CI itself, on Ubuntu 24.04
 
 | Implementation | Version | Result |
 |----------------|---------|--------|
-| SBCL | pending first run | pending |
-| CCL | pending first run | pending |
-| ECL | pending first run | pending |
-| ABCL | pending first run | pending |
-| Clasp | pending first run | pending |
-| CLISP | pending first run | pending |
-| CMUCL | pending first run | pending |
+| SBCL | 2.6.11 (sbcl.org binary release) | passes: 39 tests, 4261 trials |
+| Clozure CL | 1.14 (binary release) | passes: 39 tests, 4261 trials |
+| ECL | 21.2.1 (Ubuntu's package; ECL publishes no Linux binaries) | passes: 39 tests, 4261 trials |
+| ABCL | 1.9.2 (abcl.org binary release, on OpenJDK 17.0.21.1) | passes: 39 tests, 4261 trials |
+
+Clasp, CLISP and CMUCL are not in CI for now: the test system does not load
+on them because of its dependency serapeum, which fails to compile on Clasp
+3.0.1 nightly ([#4][]) and pulls in bordeaux-threads, which rejects CLISP
+([#5][]) and fails to compile on CMUCL 21f ([#6][]).
+
+[#4]: https://github.com/thephoeron/generalized-reference/issues/4
+[#5]: https://github.com/thephoeron/generalized-reference/issues/5
+[#6]: https://github.com/thephoeron/generalized-reference/issues/6
 
 Only SBCL's result decides whether a CI run passes; each of the others shows
 its own pass or fail. GCL is not tested, because Quicklisp does not support it.
