@@ -33,9 +33,44 @@
 (in-package :generalized-reference)
 
 (defun series-p (obj)
+  "True if OBJ is a SERIES object."
   (typecase obj
     (series t)
     (otherwise nil)))
+
+;;; Name lookups that never intern.  A symbol that doesn't exist yet can't
+;;; be a key of existing data, so FIND-SYMBOL gives the same answers as
+;;; INTERN did in 1.0.3, without adding symbols to *PACKAGE* or KEYWORD.
+
+(defun find-keyword (name)
+  "The keyword named by the string designator NAME, or NIL if none exists.
+The second value is true when it exists."
+  (multiple-value-bind (symbol status) (find-symbol (string name) :keyword)
+    (values symbol (and status t))))
+
+(defun find-name (name)
+  "The symbol named by the string NAME accessible in *PACKAGE*, or NIL if none
+exists.  The second value is true when it exists."
+  (multiple-value-bind (symbol status) (find-symbol name)
+    (values symbol (and status t))))
+
+(defun proper-alist-p (object)
+  "True if OBJECT is a proper list whose every element is a cons.
+TRIVIAL-TYPES:ASSOCIATION-LIST ignores its element type, so it accepts any
+proper list."
+  (and (proper-list-p object) (every #'consp object)))
+
+(defun reader-applies-p (name object)
+  "True if NAME names a generic function of one required argument with a
+method applicable to OBJECT, as a slot reader is."
+  (when (and (fboundp name) (not (macro-function name)))
+    (let ((function (fdefinition name)))
+      (and (typep function 'generic-function)
+           (let ((lambda-list (generic-function-lambda-list function)))
+             (= 1 (or (position-if (lambda (x) (member x lambda-list-keywords)) lambda-list)
+                      (length lambda-list))))
+           (compute-applicable-methods function (list object))
+           t))))
 
 (defclass pseudosymbol ()
   ((name :type string-designator :initarg :name :accessor pseudosymbol-name)
@@ -48,17 +83,18 @@
   (:documentation "The generic function for reducing pairwise over arbitrary structures of data by place identifier."))
 
 (defmethod %ref ((pkg package) (sym symbol))
-  (let* ((symbolname (symbol-name sym))
-         (the-sym (find-symbol symbolname (package-name pkg))))
-    (make-instance 'pseudosymbol
-      :name (symbol-name the-sym)
-      :package-name (package-name (symbol-package the-sym))
-      :value (symbol-value the-sym)
-      :function (symbol-function the-sym)
-      :plist (symbol-plist the-sym))))
+  (multiple-value-bind (the-sym status) (find-symbol (symbol-name sym) pkg)
+    (if (null status)
+        :not-found
+        (make-instance 'pseudosymbol
+          :name (symbol-name the-sym)
+          :package-name (package-name (symbol-package the-sym))
+          :value (if (boundp the-sym) (symbol-value the-sym) :not-bound)
+          :function (if (fboundp the-sym) (symbol-function the-sym) :not-bound)
+          :plist (symbol-plist the-sym)))))
 
 (defmethod %ref ((psym pseudosymbol) (sym symbol))
-  (case (ensure-symbol sym :keyword)
+  (case (find-keyword (symbol-name sym))
     (:name (pseudosymbol-name psym))
     (:package (find-package (pseudosymbol-package-name psym)))
     (:package-name (pseudosymbol-package-name psym))
@@ -67,7 +103,8 @@
     (otherwise (getf (pseudosymbol-plist psym) sym))))
 
 (defmethod %ref ((psym pseudosymbol) (sym-name string))
-  (%ref psym (make-keyword sym-name)))
+  (multiple-value-bind (keyword found) (find-keyword sym-name)
+    (if found (%ref psym keyword) nil)))
 
 ;; Disable pathname and file reference, it still needs some work
 
@@ -78,28 +115,44 @@
 
 (defmethod %ref ((store standard-object) (slot-name symbol))
   (if (slot-boundp store slot-name)
-      (or (funcall (ensure-function slot-name) store)
+      (or (and (reader-applies-p slot-name store)
+               (funcall slot-name store))
           (slot-value store slot-name))
       :not-bound))
 
 (defmethod %ref ((store standard-object) (slot-name string))
-  (%ref store (ensure-symbol slot-name)))
+  (let ((slots (mapcar #'slot-definition-name (class-slots (class-of store)))))
+    (%ref store
+          (multiple-value-bind (symbol found) (find-name slot-name)
+            (cond ((and found (member symbol slots)) symbol)
+                  ((find slot-name slots :key #'symbol-name :test #'string=))
+                  ;; No such slot: SLOT-BOUNDP signals SLOT-MISSING as in 1.0.3.
+                  (t (make-symbol slot-name)))))))
 
 (defmethod %ref ((store hash-table) (hash-key t))
   (gethash hash-key store :not-found))
 
 (defmethod %ref ((store list) (key symbol))
-  (typecase store
-    (property-list (or (getf store (ensure-symbol key :keyword))
-                       (getf store key)))
-    (association-list (cdr (assoc key store)))
-    (otherwise (nthcdr (position key store :test #'equalp) store))))
+  (cond ((property-list-p store)
+         (or (multiple-value-bind (keyword found) (find-keyword (symbol-name key))
+               (and found (getf store keyword)))
+             (getf store key)))
+        ((proper-alist-p store) (cdr (assoc key store)))
+        (t (let ((position (position key store :test #'equalp)))
+             (and position (nthcdr position store))))))
 
 (defmethod %ref ((store list) (key string))
-  (typecase store
-    (property-list (getf store (make-keyword key)))
-    (association-list (cdr (assoc (ensure-symbol key) store)))
-    (otherwise (nthcdr (position key store :test #'string-equal) store))))
+  (cond ((property-list-p store)
+         (multiple-value-bind (keyword found) (find-keyword key)
+           (and found (getf store keyword))))
+        ((proper-alist-p store)
+         (multiple-value-bind (symbol found) (find-name key)
+           (and found (cdr (assoc symbol store)))))
+        (t (let ((position (position key store
+                                     :test (lambda (key element)
+                                             (and (typep element 'string-designator)
+                                                  (string-equal key element))))))
+             (and position (nthcdr position store))))))
 
 (defmethod %ref ((store vector) (index integer))
   (vref store index))
@@ -108,7 +161,8 @@
   (apply #'aref store (coerce indices 'list)))
 
 (defmethod %ref ((store symbol) (prop symbol))
-  (get store (ensure-symbol prop :keyword)))
+  (multiple-value-bind (keyword found) (find-keyword (symbol-name prop))
+    (and found (get store keyword))))
 
 (defmethod %ref ((store structure-object) (selection structure-object))
   (if (series-p store)
@@ -117,7 +171,7 @@
 
 (defmethod %ref ((store structure-object) (index integer))
   (if (series-p store)
-      (choose (mask (scan index)) store)
+      (choose (mask (scan (list index))) store)
       :not-series-element))
 
 (defmethod %ref ((store structure-object) (indices sequence))

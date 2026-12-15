@@ -1,0 +1,102 @@
+;;;; t/objects.lisp
+
+;;;; Copyright (c) 2022--2026, "the Phoeron" Colin J.E. Lupton <thephoeron@protonmail.com>
+;;;; Released under the MIT License. See generalized-reference/LICENSE for more information.
+
+(in-package :generalized-reference-test)
+
+;;; CLOS instances by slot name.
+
+(defun specimens ()
+  (let ((vals (values-gen)))
+    (make-generator (lambda (prng)
+                      (make-instance 'specimen :shown (draw vals prng) :hidden (draw vals prng)
+                                               :quiet (draw vals prng) :plain (draw vals prng)
+                                               :pair (draw vals prng) :boxed (draw vals prng)
+                                               :secret (draw vals prng)))
+                    "specimens")))
+
+(deftest object-slot-through-reader
+    (:suite objects :trials 150 :evidence (:max-failure-rate 1/50)
+     :claim "A slot with a reader answers through the reader (here wrapped by an :AROUND method), as in 1.0.3")
+  (with-factors ((s (specimens)))
+    (expect-equal (shown s) (ref s 'shown))
+    (expect-equal (list :through-reader (slot-value s 'shown)) (ref s "SHOWN"))))
+
+(deftest object-slot-without-reader
+    (:suite objects :trials 150 :evidence (:max-failure-rate 1/50)
+     :claim "A slot with no reader answers SLOT-VALUE; 1.0.3 signalled UNDEFINED-FUNCTION")
+  (with-factors ((s (specimens)))
+    (expect-equal (slot-value s 'hidden) (ref s 'hidden))
+    (expect-equal (slot-value s 'hidden) (ref s "HIDDEN"))))
+
+(deftest object-slot-named-like-other-functions
+    (:suite objects :trials 150 :evidence (:max-failure-rate 1/50)
+     :claim "A slot named like an ordinary function, a macro, or a generic function of two arguments answers SLOT-VALUE, never a call")
+  (with-factors ((s (specimens)))
+    (expect-equal (slot-value s 'plain) (ref s 'plain))
+    (expect-equal (slot-value s (quote pair)) (ref s (quote pair)))
+    (expect-equal (slot-value s (quote boxed)) (ref s (quote boxed)))))
+
+(deftest object-reader-answering-nil
+    (:suite objects :trials 150 :evidence (:max-failure-rate 1/50)
+     :claim "When the reader answers NIL, REF falls back to SLOT-VALUE, as in 1.0.3")
+  (with-factors ((s (specimens)))
+    (expect-equal (slot-value s 'quiet) (ref s 'quiet))))
+
+(deftest object-slot-by-name-from-any-package
+    (:suite objects :trials 150 :evidence (:max-failure-rate 1/50)
+     :claim "A slot name string finds the slot whatever *PACKAGE* is, even a slot named in another package")
+  (with-factors ((s (specimens)) (package (one-of '(:cl-user :keyword :generalized-reference-test))))
+    (let ((*package* (find-package package)))
+      (expect-equal (slot-value s 'generalized-reference-fixture:secret) (ref s "SECRET"))
+      (expect-equal (slot-value s 'hidden) (ref s "HIDDEN")))))
+
+(deftest object-unbound-and-missing-slots (:suite objects :claim "An unbound slot answers :NOT-BOUND; a missing one signals an ERROR")
+  (let ((s (make-instance 'specimen)))
+    (expect-equal :not-bound (ref s 'empty))
+    (expect-equal :not-bound (ref s "SHOWN"))
+    (expect-signals error (ref s 'no-such-slot))
+    (expect-signals error (ref s "shown") :description "slot names are case-sensitive")
+    (expect-equal nil (find-symbol "shown" :generalized-reference-test)
+                  :description "the failed lookup interned nothing")))
+
+;;; Packages, through pseudosymbols.
+
+(defun cl-symbols ()
+  (let ((all '()))
+    (do-external-symbols (s :common-lisp) (push s all))
+    (one-of (sort all #'string< :key #'symbol-name))))
+
+(deftest package-symbol-cells
+    (:suite objects :trials 150 :evidence (:max-failure-rate 1/50)
+     :claim "Any symbol of COMMON-LISP answers its name, package, value cell and function cell, :NOT-BOUND for an empty cell")
+  (with-factors ((symbol (cl-symbols)))
+    (let ((psym (ref (find-package :common-lisp) symbol)))
+      (expect-equal (symbol-name symbol) (ref psym :name))
+      (expect-equal "COMMON-LISP" (ref psym :package-name))
+      (expect (eq (find-package :common-lisp) (ref psym :package)))
+      (expect-equal (symbol-name symbol) (ref psym "NAME"))
+      (if (boundp symbol)
+          (expect (eql (symbol-value symbol) (ref psym :value)))
+          (expect-equal :not-bound (ref psym :value)))
+      (cond ((not (fboundp symbol)) (expect-equal :not-bound (ref psym :function)))
+            ;; For a macro or special operator, CLHS SYMBOL-FUNCTION returns an object
+            ;; of implementation-dependent identity: ECL makes a fresh one each time.
+            ((or (special-operator-p symbol) (macro-function symbol))
+             (expect (not (eq :not-bound (ref psym :function)))))
+            (t (expect (eql (symbol-function symbol) (ref psym :function))))))))
+
+(deftest package-known-answers (:suite objects :claim "The fixture package's symbols give their cells and properties by hand")
+  (let ((pkg (find-package :generalized-reference-fixture)))
+    (expect-equal 42 (ref pkg 'generalized-reference-fixture:bound-only :value))
+    (expect-equal :not-bound (ref pkg 'generalized-reference-fixture:bound-only :function))
+    (expect-equal :not-bound (ref pkg 'generalized-reference-fixture:fbound-only :value))
+    (expect (eq #'generalized-reference-fixture:fbound-only (ref pkg 'generalized-reference-fixture:fbound-only :function)))
+    (expect-equal :both-value (ref pkg 'generalized-reference-fixture:both :value))
+    (expect-equal :both-function (funcall (ref pkg 'generalized-reference-fixture:both :function)))
+    (expect-equal :red (ref pkg 'generalized-reference-fixture:both :colour) :description "property list")
+    (expect-equal 3 (ref pkg 'generalized-reference-fixture:both "SIZE") :description "property by name")
+    (expect-equal nil (ref pkg 'generalized-reference-fixture:both "%GR-NO-SUCH-PROPERTY"))
+    (expect-equal :not-bound (ref pkg 'generalized-reference-fixture:neither :value))
+    (expect-equal :not-found (ref pkg (make-symbol "%GR-NO-SUCH-SYMBOL")) :description "1.0.3 signalled UNDEFINED-FUNCTION")))
