@@ -1,0 +1,21 @@
+;;;; t/tools/coverage.lisp
+
+;;;; Copyright (c) 2022--2026, "the Phoeron" Colin J.E. Lupton <thephoeron@protonmail.com>
+;;;; Released under the MIT License. See generalized-reference/LICENSE for more information.
+
+;;;; Branch coverage of GENERALIZED-REFERENCE under its cl-falsify suite, on
+;;;; SBCL with sb-cover.  From the repository root:
+;;;;   sbcl --non-interactive --no-userinit --load t/tools/coverage.lisp
+;;;; writes an HTML report to ./coverage/.
+
+(load (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname)))
+(require :sb-cover)
+(push (uiop:getcwd) asdf:*central-registry*)
+(ql:quickload '("closer-mop" "alexandria" "serapeum" "split-sequence" "trivial-types" "series" "cl-falsify") :silent t)
+(declaim (optimize sb-cover:store-coverage-data))
+(asdf:load-system "generalized-reference" :force '("generalized-reference"))
+(declaim (optimize (sb-cover:store-coverage-data 0)))
+(ql:quickload "generalized-reference/test" :silent t)
+(cl-falsify:run 'generalized-reference-test:all)
+(sb-cover:report (merge-pathnames "coverage/" (uiop:getcwd)))
+(uiop:quit 0)
