@@ -191,7 +191,13 @@ changes Lisp code, a system definition or the CI itself, on Ubuntu 24.04
 
 | Implementation | Version | Result |
 |----------------|---------|--------|
-CI-TABLE
+| SBCL | pending first run | pending |
+| CCL | pending first run | pending |
+| ECL | pending first run | pending |
+| ABCL | pending first run | pending |
+| Clasp | pending first run | pending |
+| CLISP | pending first run | pending |
+| CMUCL | pending first run | pending |
 
 Only SBCL's result decides whether a CI run passes; each of the others shows
 its own pass or fail. GCL is not tested, because Quicklisp does not support it.
