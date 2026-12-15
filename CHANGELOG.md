@@ -4,6 +4,42 @@ All notable changes to generalized-reference are recorded here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-15
+
+`ref` and `$` are now SETF-able ([#1][]). Every lookup answers as it did in
+1.0.4; the additions below only give meaning to forms that were errors before.
+
+### Added
+
+- `(setf (ref ...))` and `(setf ($ ...))` change the place the same references
+  read, and answer the new value.
+- A key missing from a p-list or a-list is added at the front, as
+  `(setf getf)` adds one, and the grown list is stored back into the place that
+  held it, so an empty list grows and a missing p-list or a-list level in the
+  middle of a chain becomes a new p-list. Adding needs the first argument to be
+  a place; with any other form it signals an error.
+- A missing key given as a string becomes a keyword in a p-list and a symbol in
+  `*PACKAGE*` in an a-list, on writes only. Reads still intern nothing.
+- Hash tables add missing keys; vectors and arrays are set by index.
+- CLOS slots are set through a `(setf name)` generic function that has a
+  method for the object, and with `(setf slot-value)` otherwise.
+- Symbol p-lists are set under the keyword of the name.
+- Through a package's pseudosymbol, `:value`, `:function` and p-list
+  properties set the real symbol; `:name`, `:package` and `:package-name`
+  signal an error.
+- Series, structures, plain lists, and a level below one that answered
+  `:NOT-FOUND` or `:NOT-BOUND` signal an error and change nothing.
+- The generic function `(setf %ref)`, to specialize for your own types.
+- Fifteen tests in a new `setf-places` suite, and eleven SETF breaks in
+  `t/tools/deliberate-breaks.lisp`, each caught by those tests.
+
+### Changed
+
+- `t/tools/coverage.lisp` recompiles the tests under coverage, so the SETF
+  expander's work at compile time is counted.
+
+[#1]: https://github.com/thephoeron/generalized-reference/issues/1
+
 ## [1.0.4] - 2026-12-15
 
 Every change below turns an error, or a wrong lookup, into the answer the
