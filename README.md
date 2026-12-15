@@ -23,8 +23,8 @@ Inspired by, and an alternative to, the [ACCESS][] library, and [SERAPEUM][]'s
 ## Usage
 
 Reference a place by the sequence of place identifiers in descending order,
-using the `ref` function or the `$` convenience macro. Both read places; neither
-is SETF-able yet.
+using the `ref` function or the `$` convenience macro. Both read places, and
+both can be used with `setf` to change them: see [Setting Places](#setting-places).
 
 Support is included for the following types:
 
@@ -51,7 +51,8 @@ supported yet.
 When a symbol or string names nothing, `ref` interns nothing: it answers
 `NIL` (or `:NOT-FOUND` for a package or hash table) instead.
 
-To extend for your custom data types, specialize the generic function `%ref`.
+To extend for your custom data types, specialize the generic function `%ref`,
+and `(setf %ref)` to make them SETF-able.
 
 ## Examples
 
@@ -167,6 +168,60 @@ Arrays allow lookup by a list of indices.
 => 4
 ```
 
+## Setting Places
+
+`(setf (ref ...))` and `(setf ($ ...))` change the place that the same
+references read, and answer the new value:
+
+- An existing key, element, slot or property is changed in place.
+- A key missing from a p-list or a-list is added at the front, as
+  `(setf getf)` adds one, and the grown list is stored back into whatever held
+  it: a variable, another list, a hash table or a slot. So even an empty list
+  grows, and a missing p-list or a-list level in the middle of a chain becomes
+  a new p-list.
+- A missing key given as a string becomes a keyword in a p-list, and a symbol
+  in `*PACKAGE*` in an a-list. Only writes make symbols; reading still interns
+  nothing. A missing key given as a symbol goes in as given.
+- Hash tables add missing keys; vectors and arrays are set by index, as with
+  `aref`.
+- A CLOS slot is set through a `(setf name)` generic function when one has a
+  method for the object, and with `(setf slot-value)` otherwise.
+- A symbol's p-list is set under the keyword of the name.
+- Through a package's pseudosymbol, `:value`, `:function` and p-list
+  properties set the real symbol. `:name`, `:package` and `:package-name`
+  can't be set.
+
+A key can only be added when the first argument is itself a place, such as a
+variable or an accessor form, because adding makes a new list that has to be
+stored somewhere. Changing an existing key works either way.
+
+Series, structures and plain lists can't be set through `ref`, and neither can
+a level below one that answered `:NOT-FOUND` or `:NOT-BOUND`: each signals an
+error and changes nothing.
+
+```lisp
+(defparameter *config* (list :name "demo"))
+
+(setf ($ *config* :name) "live")
+=> "live"
+
+(setf ($ *config* :port) 8080)
+*config*
+=> (:PORT 8080 :NAME "live")
+
+(setf ($ *config* :db :host) "localhost")
+*config*
+=> (:DB (:HOST "localhost") :PORT 8080 :NAME "live")
+
+(setf ($ *config* "USER") "admin")
+*config*
+=> (:USER "admin" :DB (:HOST "localhost") :PORT 8080 :NAME "live")
+```
+
+To make your own data types SETF-able, specialize the generic function
+`(setf %ref)`, which takes the new value, the object and the place identifier,
+and answers the new value.
+
 ## Running the Tests
 
 The tests use [cl-falsify][], which is not in Quicklisp yet: clone it into
@@ -191,10 +246,10 @@ changes Lisp code, a system definition or the CI itself, on Ubuntu 24.04
 
 | Implementation | Version | Result |
 |----------------|---------|--------|
-| SBCL | 2.6.11 (sbcl.org binary release) | passes: 39 tests, 4261 trials |
-| Clozure CL | 1.14 (binary release) | passes: 39 tests, 4261 trials |
-| ECL | 21.2.1 (Ubuntu's package; ECL publishes no Linux binaries) | passes: 39 tests, 4261 trials |
-| ABCL | 1.9.2 (abcl.org binary release, on OpenJDK 17.0.21.1) | passes: 39 tests, 4261 trials |
+| SBCL | 2.6.11 (sbcl.org binary release) | passes: 54 tests, 5021 trials |
+| Clozure CL | 1.14 (binary release) | passes: 54 tests, 5021 trials |
+| ECL | 21.2.1 (Ubuntu's package; ECL publishes no Linux binaries) | passes: 54 tests, 5021 trials |
+| ABCL | 1.9.2 (abcl.org binary release, on OpenJDK 17.0.21.1) | passes: 54 tests, 5021 trials |
 
 Clasp, CLISP and CMUCL are not in CI for now: the test system does not load
 on them because of its dependency serapeum, which fails to compile on Clasp
@@ -208,17 +263,18 @@ on them because of its dependency serapeum, which fails to compile on Clasp
 Only SBCL's result decides whether a CI run passes; each of the others shows
 its own pass or fail. GCL is not tested, because Quicklisp does not support it.
 
-Locally, 1.0.4 passes all tests on SBCL 2.6.11 and ECL 21.2.1 (x86-64 Linux).
+Locally, 1.1.0 passes all tests on SBCL 2.6.11 and ECL 21.2.1 (x86-64 Linux).
 
 Release 1.0.3 was also reported to build on macOS with LispWorks 8.0.1,
 Allegro CL 10.1, Clozure CL 1.12.1, GNU CLISP 2.49.92 and ABCL 1.9.0, and not to
-build on CLASP CL 1.0.0; these have not been rechecked for 1.0.4.
+build on CLASP CL 1.0.0; these have not been rechecked since.
 
 ## About this release
 
-Release 1.0.4 (bug fixes, the cl-falsify test suite and CI) was written by
-Claude (Anthropic's AI model), orchestrated by "the Phoeron" Colin J.E. Lupton,
-who maintains the library. See [CHANGELOG.md](./CHANGELOG.md).
+Releases 1.0.4 (bug fixes, the cl-falsify test suite and CI) and 1.1.0 (SETF
+of `ref` and `$`) were written by Claude (Anthropic's AI model), orchestrated
+by "the Phoeron" Colin J.E. Lupton, who maintains the library. See
+[CHANGELOG.md](./CHANGELOG.md).
 
 ## License
 

@@ -21,6 +21,7 @@
 (defsuite series-objects :parent all :documentation "SERIES objects by selection, index, indices and predicate.")
 (defsuite interface :parent all :documentation "REF, $, SERIES-P and reference chains over mixed data.")
 (defsuite hardening :parent all :documentation "Hostile input, and lookups that must not intern symbols.")
+(defsuite setf-places :parent all :documentation "SETF of REF and $: changing, adding and refusing places.")
 
 
 ;;; Generators.

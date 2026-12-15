@@ -4,8 +4,8 @@
 ;;;; Released under the MIT License. See generalized-reference/LICENSE for more information.
 
 ;;;; Shows that each test can fail: redefine part of the library wrongly
-;;;; (mostly as 1.0.3 had it), run the tests aimed at it, then reload the
-;;;; real source.  From the repository root:
+;;;; (mostly as 1.0.3 had it, or as SETF of REF could go wrong), run the tests
+;;;; aimed at it, then reload the real source.  From the repository root:
 ;;;;   sbcl --non-interactive --no-userinit --load t/tools/deliberate-breaks.lisp
 
 (load (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname)))
@@ -85,7 +85,70 @@
      (missing-symbol-in-package package-known-answers))
     ("$ expands to LIST"
      (defmacro $ (&rest references) `(list ,@references))
-     (dollar-is-ref))))
+     (dollar-is-ref))
+    ("SETF adds a missing key at the end"
+     (defun put-list (list key value &optional (add t))
+       (cond ((property-list-p list)
+              (let ((tail (plist-key list key)))
+                (cond (tail (setf (cadr tail) value) list)
+                      ((not add) (missing-key list key))
+                      (t (append list (list (if (stringp key) (intern key :keyword) key) value))))))
+             ((proper-alist-p list)
+              (let ((pair (alist-key list key)))
+                (cond (pair (setf (cdr pair) value) list)
+                      ((not add) (missing-key list key))
+                      (t (append list (list (cons (if (stringp key) (intern key) key) value)))))))
+             (t (error "Neither a p-list nor an a-list."))))
+     (setf-missing-key-added-at-front setf-empty-list-grows))
+    ("SETF makes a plist's string key a symbol in *PACKAGE*"
+     (defun put-list (list key value &optional (add t))
+       (cond ((property-list-p list)
+              (let ((tail (plist-key list key)))
+                (cond (tail (setf (cadr tail) value) list)
+                      ((not add) (missing-key list key))
+                      (t (list* (if (stringp key) (intern key) key) value list)))))
+             ((proper-alist-p list)
+              (let ((pair (alist-key list key)))
+                (cond (pair (setf (cdr pair) value) list)
+                      ((not add) (missing-key list key))
+                      (t (acons (if (stringp key) (intern key) key) value list)))))
+             (t (error "Neither a p-list nor an a-list."))))
+     (setf-missing-string-key-creates-symbol))
+    ("SETF doesn't store a grown list back"
+     (progn (defmethod %put ((store list) (key symbol) value) (put-list store key value) store)
+            (defmethod %put ((store list) (key string) value) (put-list store key value) store))
+     (setf-empty-list-grows setf-stores-back-through-containers setf-missing-key-added-at-front))
+    ("SETF of :VALUE through a pseudosymbol sets only the copy"
+     (defmethod (setf %ref) (value (psym pseudosymbol) (sym symbol))
+       (case (find-keyword (symbol-name sym))
+         (:value (setf (pseudosymbol-value psym) value))
+         (:function (setf (pseudosymbol-function psym) value))
+         ((:name :package :package-name) (error "Can't set ~A." sym))
+         (otherwise (setf (getf (pseudosymbol-plist psym) sym) value))))
+     (setf-through-pseudosymbol))
+    ("SETF of a slot ignores its writer"
+     (defun writer-applies-p (name value object) (declare (ignore name value object)) nil)
+     (setf-object-slots))
+    ("SETF of a slot calls any function named (SETF slot)"
+     (defun writer-applies-p (name value object) (declare (ignore value object)) (fboundp (list 'setf name)))
+     (setf-object-slots))
+    ("SETF below a missing level writes on the answer keyword"
+     (defmethod %put ((store symbol) key value) (setf (%ref store key) value) store)
+     (setf-refusals))
+    ("%REF's own SETF adds missing list keys"
+     (progn (defmethod (setf %ref) (value (store list) (key symbol)) (put-list store key value) value)
+            (defmethod (setf %ref) (value (store list) (key string)) (put-list store key value) value))
+     (setf-refusals setf-key-lookup-paths))
+    ("SETF of a hash table key changes nothing"
+     (defmethod (setf %ref) (value (store hash-table) (hash-key t)) value)
+     (setf-containers setf-stores-back-through-containers))
+    ("SETF of a vector index off by one"
+     (defmethod (setf %ref) (value (store vector) (index integer))
+       (setf (aref store (min (1+ index) (1- (length store)))) value))
+     (setf-containers))
+    ("SETF through a pseudosymbol whose symbol is gone interns it again"
+     (defun store-symbol (psym) (intern (pseudosymbol-name psym) (pseudosymbol-package-name psym)))
+     (setf-pseudosymbol-of-a-gone-symbol))))
 (defun verdicts (tests &optional (seed 20261215))
   (let ((report (cl-falsify:run (mapcar (lambda (n) (find-symbol (symbol-name n) :generalized-reference-test)) tests)
                                 :seed seed :print nil)))
