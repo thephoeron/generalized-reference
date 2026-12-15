@@ -11,7 +11,7 @@
 (load (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname)))
 (require :sb-cover)
 (push (uiop:getcwd) asdf:*central-registry*)
-(ql:quickload '("closer-mop" "alexandria" "serapeum" "split-sequence" "trivial-types" "series" "cl-falsify") :silent t)
+(ql:quickload '("closer-mop" "alexandria" "series" "cl-falsify") :silent t)
 (declaim (optimize sb-cover:store-coverage-data))
 (asdf:load-system "generalized-reference" :force '("generalized-reference"))
 (declaim (optimize (sb-cover:store-coverage-data 0)))

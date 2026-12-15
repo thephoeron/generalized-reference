@@ -123,15 +123,16 @@ When a hash-key isn't found in a hash table, `ref` returns the keyword symbol
 `:NOT-FOUND`, while returning `NIL` means the hash-key is present in the table
 but has its value set to `NIL`.
 
-Note: For this example we're also going to use the `DICT` constructor function
-from the Serapeum library, a dependency of generalized-reference already
-available in your Lisp Image. By default it uses `equal` comparison for hash-key
-lookups, which is exactly what we need.
+The table in this example uses `equal` comparison for hash-key lookups, so the
+string key `"D"` can be found.
 
 ```lisp
-(use-package :serapeum)
+(defparameter *hash* (make-hash-table :test 'equal))
 
-(defparameter *hash* (dict :a 1 :b 2 :c 3 "D" 4))
+(setf (gethash :a *hash*) 1
+      (gethash :b *hash*) 2
+      (gethash :c *hash*) 3
+      (gethash "D" *hash*) 4)
 
 ($ *hash* :a)
 => 1
@@ -250,20 +251,18 @@ changes Lisp code, a system definition or the CI itself, on Ubuntu 24.04
 | Clozure CL | 1.14 (binary release) | passes: 54 tests, 5021 trials |
 | ECL | 21.2.1 (Ubuntu's package; ECL publishes no Linux binaries) | passes: 54 tests, 5021 trials |
 | ABCL | 1.9.2 (abcl.org binary release, on OpenJDK 17.0.21.1) | passes: 54 tests, 5021 trials |
+| CLISP | 2.49.93+ (Ubuntu's package 1:2.49.20210628.gitde01f0f-3.1build3) | passes: 54 tests, 5021 trials |
+| CMUCL | 21f (common-lisp.net binary release) | passes: 54 tests, 5021 trials |
 
-Clasp, CLISP and CMUCL are not in CI for now: the test system does not load
-on them because of its dependency serapeum, which fails to compile on Clasp
-3.0.1 nightly ([#4][]) and pulls in bordeaux-threads, which rejects CLISP
-([#5][]) and fails to compile on CMUCL 21f ([#6][]).
+Clasp is not in CI for now: the dependency series does not compile on the
+Clasp 3.0.1 nightly ([#10][]).
 
-[#4]: https://github.com/thephoeron/generalized-reference/issues/4
-[#5]: https://github.com/thephoeron/generalized-reference/issues/5
-[#6]: https://github.com/thephoeron/generalized-reference/issues/6
+[#10]: https://github.com/thephoeron/generalized-reference/issues/10
 
 Only SBCL's result decides whether a CI run passes; each of the others shows
 its own pass or fail. GCL is not tested, because Quicklisp does not support it.
 
-Locally, 1.1.0 passes all tests on SBCL 2.6.11 and ECL 21.2.1 (x86-64 Linux).
+Locally, 1.2.0 passes all tests on SBCL 2.6.11 and ECL 21.2.1 (x86-64 Linux).
 
 Release 1.0.3 was also reported to build on macOS with LispWorks 8.0.1,
 Allegro CL 10.1, Clozure CL 1.12.1, GNU CLISP 2.49.92 and ABCL 1.9.0, and not to
@@ -271,8 +270,9 @@ build on CLASP CL 1.0.0; these have not been rechecked since.
 
 ## About this release
 
-Releases 1.0.4 (bug fixes, the cl-falsify test suite and CI) and 1.1.0 (SETF
-of `ref` and `$`) were written by Claude (Anthropic's AI model), orchestrated
+Releases 1.0.4 (bug fixes, the cl-falsify test suite and CI), 1.1.0 (SETF
+of `ref` and `$`) and 1.2.0 (fewer dependencies, more Lisps in CI) were
+written by Claude (Anthropic's AI model), orchestrated
 by "the Phoeron" Colin J.E. Lupton, who maintains the library. See
 [CHANGELOG.md](./CHANGELOG.md).
 

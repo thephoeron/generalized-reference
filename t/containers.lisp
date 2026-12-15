@@ -27,7 +27,8 @@
         (expect-equal (if present value :not-found) (ref table probe))))))
 
 (deftest readme-hash-table (:suite containers :claim "The README's hash-table examples give its answers")
-  (let ((table (serapeum:dict :a 1 :b 2 :c 3 "D" 4)))
+  (let ((table (make-hash-table :test 'equal)))
+    (setf (gethash :a table) 1 (gethash :b table) 2 (gethash :c table) 3 (gethash "D" table) 4)
     (expect-equal 1 ($ table :a))
     (expect-equal 4 ($ table "D"))
     (expect-equal :not-found ($ table :d))))

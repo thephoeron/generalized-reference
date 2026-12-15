@@ -5,26 +5,14 @@
 
 (defpackage generalized-reference
   (:nicknames gen-ref genref gref)
-  (:use c2cl series split-sequence)
+  (:use c2cl series)
   (:shadowing-import-from series
            #:series)
-  (:import-from serapeum
-           #:vref)
   (:import-from alexandria
            #:ensure-function
            #:ensure-symbol
            #:make-keyword
            #:string-designator)
-  (:import-from trivial-types
-           #:proper-list-p
-           #:proper-list
-           #:property-list-p
-           #:property-list
-           #:association-list-p
-           #:association-list
-           #:non-nil
-           #:type-specifier-p
-           #:type-expand)
   (:export #:ref
            #:$
            #:%ref
@@ -54,10 +42,31 @@ exists.  The second value is true when it exists."
   (multiple-value-bind (symbol status) (find-symbol name)
     (values symbol (and status t))))
 
+;;; List shapes.  Until 1.1.0 these came from TRIVIAL-TYPES; they answer as
+;;; its PROPER-LIST-P and PROPERTY-LIST-P did.
+
+(defun proper-list-p (object)
+  "True if OBJECT is a proper list: NIL, or conses ending in NIL."
+  (loop (typecase object
+          (null (return t))
+          (cons (setf object (cdr object)))
+          (t (return nil)))))
+
+(defun property-list-p (object)
+  "True if OBJECT is a proper list of alternating symbol keys and values."
+  (loop (typecase object
+          (null (return t))
+          (cons (unless (and (symbolp (car object)) (consp (cdr object)))
+                  (return nil))
+                (setf object (cddr object)))
+          (t (return nil)))))
+
+(deftype property-list ()
+  "A list that PROPERTY-LIST-P accepts."
+  '(and list (satisfies property-list-p)))
+
 (defun proper-alist-p (object)
-  "True if OBJECT is a proper list whose every element is a cons.
-TRIVIAL-TYPES:ASSOCIATION-LIST ignores its element type, so it accepts any
-proper list."
+  "True if OBJECT is a proper list whose every element is a cons."
   (and (proper-list-p object) (every #'consp object)))
 
 (defun reader-applies-p (name object)
@@ -155,7 +164,7 @@ method applicable to OBJECT, as a slot reader is."
              (and position (nthcdr position store))))))
 
 (defmethod %ref ((store vector) (index integer))
-  (vref store index))
+  (aref store index))
 
 (defmethod %ref ((store array) (indices sequence))
   (apply #'aref store (coerce indices 'list)))

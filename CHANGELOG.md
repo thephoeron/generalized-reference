@@ -4,6 +4,39 @@ All notable changes to generalized-reference are recorded here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-15
+
+generalized-reference now depends only on closer-mop, alexandria and series,
+so it loads on more Lisps. Every lookup and every SETF answers as it did in
+1.1.0.
+
+### Removed
+
+- The dependencies serapeum, trivial-types and split-sequence; bordeaux-threads,
+  which serapeum brought in, no longer loads either. Code that uses serapeum
+  (such as its `dict`) and relied on generalized-reference to load it must now
+  load serapeum itself.
+
+### Changed
+
+- The list tests that came from trivial-types (`proper-list-p`,
+  `property-list-p` and the `property-list` type) are now defined inside
+  generalized-reference, unexported, and answer as before. Vectors are read
+  with `aref` in place of serapeum's `vref`.
+- CI runs on CLISP and CMUCL again, now that their dependency failures (#5,
+  #6) are gone. The test `package-symbol-cells` no longer assumes that every
+  external COMMON-LISP symbol has COMMON-LISP as its home package, which is
+  false on CLISP ([#9][]).
+- The README's hash table example builds its table with `make-hash-table`.
+
+### Known issues
+
+- Clasp stays out of CI: series does not compile on the Clasp 3.0.1 nightly
+  ([#10][]).
+
+[#9]: https://github.com/thephoeron/generalized-reference/issues/9
+[#10]: https://github.com/thephoeron/generalized-reference/issues/10
+
 ## [1.1.0] - 2026-12-15
 
 `ref` and `$` are now SETF-able ([#1][]). Every lookup answers as it did in

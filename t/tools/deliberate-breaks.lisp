@@ -20,7 +20,7 @@
     (do-symbols (s p) (when (and (eq (symbol-package s) (find-package p)) (eql 0 (search "%GR-HOSTILE-" (symbol-name s)))) (unintern s p)))))
 (defparameter *breaks*
   '(("alist test ignores element type (1.0.3)"
-     (defun proper-alist-p (object) (typep object 'trivial-types:association-list))
+     (defun proper-alist-p (object) (proper-list-p object))
      (plain-list-tail junk-lists-never-signal))
     ("plain-list miss not guarded (1.0.3)"
      (defmethod %ref ((store list) (key symbol))
@@ -83,6 +83,9 @@
      (defmethod %ref :around ((pkg package) (sym symbol))
        (let ((r (call-next-method))) (if (eq r :not-found) nil r)))
      (missing-symbol-in-package package-known-answers))
+    ("p-list test accepts any key"
+     (defun property-list-p (object) (and (listp object) (evenp (length object))))
+     (plain-list-tail junk-lists-never-signal plist-by-keyword-symbol-and-name))
     ("$ expands to LIST"
      (defmacro $ (&rest references) `(list ,@references))
      (dollar-is-ref))
