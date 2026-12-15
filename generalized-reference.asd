@@ -19,9 +19,6 @@
   :license "MIT"
   :depends-on (closer-mop
                alexandria
-               serapeum
-               split-sequence
-               trivial-types
                series)
   :serial nil
   :components ((:file "generalized-reference"))
@@ -35,7 +32,6 @@
   :license "MIT"
   :depends-on (generalized-reference
                series
-               serapeum
                cl-falsify)
   :serial t
   :components ((:module "t"
