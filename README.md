@@ -1,6 +1,6 @@
 # GENERALIZED-REFERENCE
 
-[![Quicklisp](http://quickdocs.org/badge/generalized-reference.svg)](http://quickdocs.org/generalized-reference/)
+[![Quicklisp](https://quickdocs.org/badge/generalized-reference.svg)](https://quickdocs.org/generalized-reference)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
 Generalized reference over structured data by pairwise reduction of arbitrary
@@ -19,6 +19,27 @@ Inspired by, and an alternative to, the [ACCESS][] library, and [SERAPEUM][]'s
 
 [ACCESS]: https://github.com/sharplispers/access
 [SERAPEUM]: https://github.com/ruricolist/serapeum
+
+## Installing
+
+`GENERALIZED-REFERENCE` is in [Quicklisp](https://www.quicklisp.org/beta/):
+
+```lisp
+(ql:quickload "generalized-reference")
+```
+
+For changes made since Quicklisp's last release, add
+[Ultralisp](https://ultralisp.org/), which follows this repository, to
+Quicklisp:
+
+```lisp
+(ql-dist:install-dist "http://dist.ultralisp.org/" :prompt nil)
+```
+
+In a new session, the same `ql:quickload` loads the latest version. Quicklisp
+then takes any other library that Ultralisp has from there too. If you would
+rather not, clone this repository into `~/quicklisp/local-projects/`, and the
+same form loads your copy instead.
 
 ## Usage
 
@@ -56,9 +77,7 @@ and `(setf %ref)` to make them SETF-able.
 
 ## Examples
 
-Download the software to a place ASDF can find it, such as `#P"~/common-lisp"`.
-
-Then in your favourite REPL:
+In your favourite REPL:
 
 ```lisp
 (ql:quickload :generalized-reference)
@@ -225,10 +244,11 @@ and answers the new value.
 
 ## Running the Tests
 
-The tests use [cl-falsify][], which is not in Quicklisp yet: clone it into
-`~/quicklisp/local-projects/` first. Then:
+The tests use [cl-falsify][], which `ql:quickload` fetches with them.
+Load the library first, because Quicklisp's index doesn't list its test system:
 
 ```lisp
+(ql:quickload "generalized-reference")
 (ql:quickload "generalized-reference/test")
 (asdf:test-system "generalized-reference")
 ```
