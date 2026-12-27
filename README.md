@@ -20,6 +20,17 @@ Inspired by, and an alternative to, the [ACCESS][] library, and [SERAPEUM][]'s
 [ACCESS]: https://github.com/sharplispers/access
 [SERAPEUM]: https://github.com/ruricolist/serapeum
 
+## Installing
+
+`GENERALIZED-REFERENCE` is in [Quicklisp](https://www.quicklisp.org/beta/):
+
+```lisp
+(ql:quickload "generalized-reference")
+```
+
+For changes made since Quicklisp's last release, clone this repository into
+`~/quicklisp/local-projects/`, and the same form loads your copy instead.
+
 ## Usage
 
 Reference a place by the sequence of place identifiers in descending order,
@@ -56,9 +67,7 @@ and `(setf %ref)` to make them SETF-able.
 
 ## Examples
 
-Download the software to a place ASDF can find it, such as `#P"~/common-lisp"`.
-
-Then in your favourite REPL:
+In your favourite REPL:
 
 ```lisp
 (ql:quickload :generalized-reference)
@@ -225,9 +234,11 @@ and answers the new value.
 
 ## Running the Tests
 
-The tests use [cl-falsify][], which `ql:quickload` fetches with them:
+The tests use [cl-falsify][], which `ql:quickload` fetches with them.
+Load the library first, because Quicklisp's index doesn't list its test system:
 
 ```lisp
+(ql:quickload "generalized-reference")
 (ql:quickload "generalized-reference/test")
 (asdf:test-system "generalized-reference")
 ```
