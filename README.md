@@ -1,6 +1,6 @@
 # GENERALIZED-REFERENCE
 
-[![Quicklisp](http://quickdocs.org/badge/generalized-reference.svg)](http://quickdocs.org/generalized-reference/)
+[![Quicklisp](https://quickdocs.org/badge/generalized-reference.svg)](https://quickdocs.org/generalized-reference)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
 Generalized reference over structured data by pairwise reduction of arbitrary
@@ -225,8 +225,7 @@ and answers the new value.
 
 ## Running the Tests
 
-The tests use [cl-falsify][], which is not in Quicklisp yet: clone it into
-`~/quicklisp/local-projects/` first. Then:
+The tests use [cl-falsify][], which `ql:quickload` fetches with them:
 
 ```lisp
 (ql:quickload "generalized-reference/test")
