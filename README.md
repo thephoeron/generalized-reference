@@ -1,6 +1,7 @@
 # GENERALIZED-REFERENCE
 
 [![Quicklisp](https://quickdocs.org/badge/generalized-reference.svg)](https://quickdocs.org/generalized-reference)
+[![CI](https://github.com/thephoeron/generalized-reference/actions/workflows/ci.yml/badge.svg)](https://github.com/thephoeron/generalized-reference/actions/workflows/ci.yml)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
 Generalized reference over structured data by pairwise reduction of arbitrary
