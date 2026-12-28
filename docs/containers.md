@@ -14,8 +14,8 @@ followed, and what a missing key does to the rest of it, is in the
 | [Hash Tables](#hash-tables) | any object |
 | [Vectors and Arrays](#vectors-and-arrays) | integer, sequence of integers |
 | [CLOS Objects](#clos-objects) | symbol, string |
-| [Symbols](#symbols) | symbol |
-| [Packages](#packages) | symbol |
+| [Symbols](#symbols) | symbol, string |
+| [Packages](#packages) | symbol, string |
 | [Series](#series) | integer, sequence of integers, series, function |
 | [What Isn't Supported](#what-isnt-supported) | Structures by slot, lists by index, pathnames, string and integer keys in association lists |
 
@@ -33,6 +33,9 @@ shape, in this order:
    symbol in every key position. The empty list counts as one.
 2. **Association list:** a proper list whose every element is a cons.
 3. **Any other proper list** is searched by element.
+
+`nil` as a container is always the empty list, never the symbol, so any symbol
+or string looked up in it answers `nil`.
 
 A short list of symbols can therefore be taken for a property list, when it
 has an even number of them:
@@ -242,8 +245,8 @@ an error:
 
 ## Symbols
 
-A symbol answers from its property list. The key is a symbol, and the
-property looked for is always the keyword of that name:
+A symbol answers from its property list. The key is a symbol or a string, and
+the property looked for is always the keyword of that name:
 
 ```lisp
 (setf (get 'widget :colour) :red
@@ -252,6 +255,8 @@ property looked for is always the keyword of that name:
 ($ 'widget :colour)
 ;; => :RED
 ($ 'widget 'colour)
+;; => :RED
+($ 'widget "COLOUR")
 ;; => :RED
 ```
 
@@ -263,11 +268,11 @@ way, though it is through the symbol's [package](#packages):
 ;; => NIL
 ```
 
-A missing property answers `nil`. A string isn't accepted as the key.
+A missing property answers `nil`.
 
 ## Packages
 
-A package takes a symbol, looks for a symbol of the same name in that
+A package takes a symbol or a string, looks for a symbol of that name in the
 package, and answers an object that stands for it, called a *pseudosymbol*
 here. The next key asks for one part of it:
 
@@ -298,17 +303,22 @@ here. The next key asks for one part of it:
 ```
 
 The first five are recognized by name, so `value` does as well as `:value`.
-A string can stand for any of these keys, and then always names a keyword:
+A string can stand for any key in the table, and then always names a keyword:
 `"VALUE"` for `:value`, or `"COLOUR"` for the property `:colour`.
 
-The first key has to be a symbol, and only its name counts, so any package's
-symbol will do. If the package has no symbol of that name, the answer is
-`:not-found`:
+Only the name of the first key counts, so any package's symbol will do, or a
+string with the name's exact case. It finds every symbol accessible in the
+package: its own, exported or not, and those it inherits. If there is none of
+that name, the answer is `:not-found`, and nothing is interned:
 
 ```lisp
 ($ *here* :*limit* :value)
 ;; => 10
-($ *here* :no-such-symbol)
+($ *here* "*LIMIT*" :value)
+;; => 10
+($ *here* "CAR" :package-name)
+;; => "COMMON-LISP"
+($ *here* "*limit*")
 ;; => :NOT-FOUND
 ```
 

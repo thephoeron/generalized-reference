@@ -50,10 +50,10 @@ both can be used with `setf` to change them: see [Setting Places](#setting-place
 
 Support is included for the following types:
 
-- symbols in a package, by symbol: `ref` answers a pseudosymbol whose `:name`,
-  `:package`, `:package-name`, `:value`, `:function` and p-list properties can
-  be referenced in turn (dynamic values only; a lexical binding has no
-  symbol value to read)
+- symbols in a package, by symbol or name: `ref` answers a pseudosymbol whose
+  `:name`, `:package`, `:package-name`, `:value`, `:function` and p-list
+  properties can be referenced in turn (dynamic values only; a lexical binding
+  has no symbol value to read)
 - symbol p-list values, by symbol or name, looked up under the keyword of that
   name
 - CLOS objects and slot values, by slot name as symbol or string, with or
@@ -71,7 +71,8 @@ Pathname components, structs by slot key and proper lists by index are not
 supported yet.
 
 When a symbol or string names nothing, `ref` interns nothing: it answers
-`NIL` (or `:NOT-FOUND` for a package or hash table) instead.
+`NIL` (or `:NOT-FOUND` for a package or hash table) instead. As a container,
+`NIL` is the empty list, never the symbol.
 
 To extend for your custom data types, specialize the generic function `%ref`,
 and `(setf %ref)` to make them SETF-able.
@@ -101,8 +102,8 @@ name-string is case-sensitive, and names a symbol only where that symbol is
 accessible in the current package (`*PACKAGE*`): the lookups below are made
 with `*PACKAGE*` set to the package that read `*ALIST*`.
 
-Keyword-symbol lookup for Association Lists is not presently supported, but may
-be in a future update.
+A keyword finds only a pair stored under that same keyword: unlike in a
+Property List, `:a` doesn't stand for `a`.
 
 ```lisp
 (defparameter *alist* '((a . 1) (b . 2) (c . 3)))
@@ -215,7 +216,8 @@ references read, and answer the new value:
   `aref`.
 - A CLOS slot is set through a `(setf name)` generic function when one has a
   method for the object, and with `(setf slot-value)` otherwise.
-- A symbol's p-list is set under the keyword of the name.
+- A symbol's p-list is set under the keyword of the name, which is made if it
+  doesn't exist.
 - Through a package's pseudosymbol, `:value`, `:function` and p-list
   properties set the real symbol. `:name`, `:package` and `:package-name`
   can't be set.
@@ -276,12 +278,12 @@ changes Lisp code, a system definition or the CI itself, on Ubuntu 24.04
 
 | Implementation | Version | Result |
 |----------------|---------|--------|
-| SBCL | 2.6.11 (sbcl.org binary release) | passes: 54 tests, 5021 trials |
-| Clozure CL | 1.14 (binary release) | passes: 54 tests, 5021 trials |
-| ECL | 21.2.1 (Ubuntu's package; ECL publishes no Linux binaries) | passes: 54 tests, 5021 trials |
-| ABCL | 1.9.2 (abcl.org binary release, on OpenJDK 17.0.21.1) | passes: 54 tests, 5021 trials |
-| CLISP | 2.49.93+ (Ubuntu's package 1:2.49.20210628.gitde01f0f-3.1build3) | passes: 54 tests, 5021 trials |
-| CMUCL | 21f (common-lisp.net binary release) | passes: 54 tests, 5021 trials |
+| SBCL | 2.6.11 (sbcl.org binary release) | passes: 60 tests, 5474 trials |
+| Clozure CL | 1.14 (binary release) | passes: 60 tests, 5474 trials |
+| ECL | 21.2.1 (Ubuntu's package; ECL publishes no Linux binaries) | passes: 60 tests, 5474 trials |
+| ABCL | 1.9.2 (abcl.org binary release, on OpenJDK 17.0.21.1) | passes: 60 tests, 5474 trials |
+| CLISP | 2.49.93+ (Ubuntu's package 1:2.49.20210628.gitde01f0f-3.1build3) | passes: 60 tests, 5474 trials |
+| CMUCL | 21f (common-lisp.net binary release) | passes: 60 tests, 5474 trials |
 
 Clasp is not in CI for now: the dependency series does not compile on the
 Clasp 3.0.1 nightly ([#10][]).
@@ -291,7 +293,8 @@ Clasp 3.0.1 nightly ([#10][]).
 Only SBCL's result decides whether a CI run passes; each of the others shows
 its own pass or fail. GCL is not tested, because Quicklisp does not support it.
 
-Locally, 1.2.0 passes all tests on SBCL 2.6.11 and ECL 21.2.1 (x86-64 Linux).
+Locally, 1.3.0 passes all tests on SBCL 2.6.11, ECL 21.2.1, CLISP 2.49.93+ and
+ABCL 1.9.0 (x86-64 Linux).
 
 Release 1.0.3 was also reported to build on macOS with LispWorks 8.0.1,
 Allegro CL 10.1, Clozure CL 1.12.1, GNU CLISP 2.49.92 and ABCL 1.9.0, and not to
@@ -300,10 +303,10 @@ build on CLASP CL 1.0.0; these have not been rechecked since.
 ## About this release
 
 Releases 1.0.4 (bug fixes, the cl-falsify test suite and CI), 1.1.0 (SETF
-of `ref` and `$`) and 1.2.0 (fewer dependencies, more Lisps in CI) were
-written by Claude (Anthropic's AI model), orchestrated
-by "the Phoeron" Colin J.E. Lupton, who maintains the library. Claude
-also wrote the user manual. See [CHANGELOG.md](./CHANGELOG.md).
+of `ref` and `$`), 1.2.0 (fewer dependencies, more Lisps in CI) and 1.3.0
+(string keys for symbols and packages, and the user manual) were written by
+Claude (Anthropic's AI model), orchestrated by "the Phoeron" Colin J.E.
+Lupton, who maintains the library. See [CHANGELOG.md](./CHANGELOG.md).
 
 ## License
 

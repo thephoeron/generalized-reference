@@ -65,8 +65,8 @@ What a key may be depends on the container:
 | Vector | integer, or a sequence of one integer |
 | Array | sequence of integers |
 | CLOS object | symbol, string |
-| Symbol | symbol |
-| Package | symbol |
+| Symbol | symbol, string |
+| Package | symbol, string |
 | Series | integer, sequence of integers, series, function |
 
 **Strings are matched with their case.** The reader upcases symbol names by
@@ -125,11 +125,14 @@ reference through a missing branch ends quietly:
 ;; => NIL
 ```
 
-`:not-found` and `:not-bound` are symbols, so a further symbol is looked up
-on *their* property lists, and the answer is `nil`, not `:not-found`:
+`:not-found` and `:not-bound` are symbols, so a further symbol or string is
+looked up on *their* property lists, and the answer is `nil`, not
+`:not-found`:
 
 ```lisp
 ($ *stock* :screws :size)
+;; => NIL
+($ *stock* :screws "SIZE")
 ;; => NIL
 ```
 

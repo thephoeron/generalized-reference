@@ -3,7 +3,7 @@
 Every name the `generalized-reference` package exports has an entry on this
 page, four in all. The package has the nicknames `gen-ref`, `genref` and
 `gref`. Each entry gives its **kind**, its **syntax**, what it does and
-returns, and an **example**, run against version 1.2.0.
+returns, and an **example**, run against version 1.3.0.
 
 | Entry | Kind | Summary |
 |---|---|---|
@@ -42,8 +42,8 @@ container it is looked up in:
 | [Hash table](containers.md#hash-tables) | any object | `:not-found` |
 | [Vector, array](containers.md#vectors-and-arrays) | integer for a vector; sequence of integers for either | as `aref`, normally an error |
 | [CLOS object](containers.md#clos-objects) | symbol, string | `:not-bound`, or an error for no such slot |
-| [Symbol](containers.md#symbols) | symbol | `nil` |
-| [Package](containers.md#packages) | symbol | `:not-found` |
+| [Symbol](containers.md#symbols) | symbol, string | `nil` |
+| [Package](containers.md#packages) | symbol, string | `:not-found` |
 | [Series](containers.md#series) | integer, sequence of integers, series, function; answers a series | an empty series |
 
 A key of any other type signals an error, unless you have written a method

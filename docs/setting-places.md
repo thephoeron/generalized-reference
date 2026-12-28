@@ -205,13 +205,17 @@ directly.
 ```
 
 **A symbol's property list** is set under the keyword of the key's name,
-where reading looks for it:
+where reading looks for it. A keyword that doesn't exist yet is made:
 
 ```lisp
 (setf ($ 'widget 'colour) :red)
 ;; => :RED
 (get 'widget :colour)
 ;; => :RED
+(setf ($ 'widget "SIZE") 3)
+;; => 3
+(get 'widget :size)
+;; => 3
 ```
 
 **Through a package,** `:value`, `:function` and properties change the
@@ -224,6 +228,8 @@ symbol itself. `:name`, `:package` and `:package-name` can't be set.
 ;; => 20
 *limit*
 ;; => 20
+(incf ($ (find-package "GENREF-USER") "*LIMIT*" :value))
+;; => 21
 ```
 
 ## What Can't Be Set

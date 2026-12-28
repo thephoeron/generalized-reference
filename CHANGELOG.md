@@ -4,6 +4,47 @@ All notable changes to generalized-reference are recorded here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-28
+
+`ref` and `$` now take a string for a symbol's property and for a symbol in a
+package, and treat `NIL` as the empty list. No exported name, lambda list or
+class changes.
+
+### Added
+
+- A package takes a string: `($ (find-package :cl) "CAR" :function)`. It finds
+  any symbol accessible in the package, internal and inherited ones included,
+  by its exact name, answers `:NOT-FOUND` for a name the package doesn't have,
+  and interns nothing. `(setf ($ package "NAME" :value) ...)` follows from it.
+- A user manual in `docs/`, with an API reference.
+
+### Fixed
+
+- A string key on a symbol signalled an error, though the README promised
+  properties by name. It now reads and sets the property under the keyword of
+  that name; setting makes the keyword if it doesn't exist.
+- `NIL` as a container was taken for the symbol. `(setf (%ref nil :key) 1)`
+  wrote on `NIL`'s own property list, and references below a missing key, such
+  as `($ '(:a 1) :missing :key)`, then read it. It now signals an error, as it
+  does for any other list without the key. `(setf (ref ...))` was not affected.
+- The README said that association lists don't support lookup by keyword. A
+  keyword finds a pair stored under that keyword.
+
+### Changed
+
+These calls answer differently as a result:
+
+- `($ symbol "NAME")` and `(setf ($ symbol "NAME") value)` no longer signal an
+  error.
+- `($ package "NAME")` no longer signals an error, or, on SBCL, answers
+  `:NOT-SERIES-ELEMENTS`.
+- `($ table :missing "KEY")` answers `NIL` in place of an error, as
+  `($ table :missing :key)` already did.
+- `($ nil :key)` always answers `NIL`. The property list of the symbol `NIL`
+  can still be read through its package.
+- A program that defined its own methods on `%ref` for a symbol or a package
+  and a string, or for `null`, replaces the library's.
+
 ## [1.2.0] - 2026-12-15
 
 generalized-reference now depends only on closer-mop, alexandria and series,
