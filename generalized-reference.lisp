@@ -91,7 +91,7 @@ method applicable to OBJECT, as a slot reader is."
   ((name :type string-designator :initarg :name :accessor pseudosymbol-name
          :documentation "The symbol's name.")
    (pkg-name :type (or string-designator nil) :initarg :package-name :accessor pseudosymbol-package-name
-             :documentation "The name of the symbol's home package.")
+             :documentation "The name of the symbol's home package, or NIL if it has none.")
    (value-slot :initarg :value :accessor pseudosymbol-value
                :documentation "The symbol's value as a dynamic variable, or :NOT-BOUND.")
    (function-slot :initarg :function :accessor pseudosymbol-function
@@ -109,6 +109,11 @@ on the type of its keys, to make REF and $ read that type; specialize
 (SETF %REF) to make them set it.  A container and key that no method takes
 signal an error."))
 
+(defun home-package-name (symbol)
+  "The name of SYMBOL's home package, or NIL if it has none."
+  (let ((home (symbol-package symbol)))
+    (and home (package-name home))))
+
 (defmethod %ref ((pkg package) (sym symbol))
   "The pseudosymbol of the symbol in PKG with the same name as SYM, or
 :NOT-FOUND.  Finds internal and inherited symbols too, and interns nothing."
@@ -117,7 +122,7 @@ signal an error."))
         :not-found
         (make-instance 'pseudosymbol
           :name (symbol-name the-sym)
-          :package-name (package-name (symbol-package the-sym))
+          :package-name (home-package-name the-sym)
           :value (if (boundp the-sym) (symbol-value the-sym) :not-bound)
           :function (if (fboundp the-sym) (symbol-function the-sym) :not-bound)
           :plist (symbol-plist the-sym)))))
@@ -130,11 +135,14 @@ signal an error."))
 
 (defmethod %ref ((psym pseudosymbol) (sym symbol))
   "The part of PSYM that SYM names, in whatever package SYM is: NAME, PACKAGE,
-PACKAGE-NAME, VALUE or FUNCTION.  Any other SYM answers the property stored
-under that same symbol, or NIL."
+PACKAGE-NAME, VALUE or FUNCTION.  PACKAGE and PACKAGE-NAME answer NIL for a
+symbol with no home package.  Any other SYM answers the property stored under
+that same symbol, or NIL."
   (case (find-keyword (symbol-name sym))
     (:name (pseudosymbol-name psym))
-    (:package (find-package (pseudosymbol-package-name psym)))
+    (:package (let ((name (pseudosymbol-package-name psym)))
+                ;; NIL would name a package called "NIL".
+                (and name (find-package name))))
     (:package-name (pseudosymbol-package-name psym))
     (:value (pseudosymbol-value psym))
     (:function (pseudosymbol-function psym))
@@ -315,7 +323,11 @@ OBJECT, so it can be used as the slot's writer."
 
 (defun store-symbol (psym)
   "The symbol that has PSYM's name in the package PSYM names, which is the one
-PSYM was made from.  Signals an error if there is no longer any."
+PSYM was made from.  Signals an error if there is no longer any, or if the
+symbol had no home package to find it in."
+  (unless (pseudosymbol-package-name psym)
+    (error "~A has no home package, so it can't be set through REF."
+           (pseudosymbol-name psym)))
   (multiple-value-bind (symbol status)
       (find-symbol (pseudosymbol-name psym) (pseudosymbol-package-name psym))
     (if status
@@ -325,7 +337,8 @@ PSYM was made from.  Signals an error if there is no longer any."
 
 (defmethod (setf %ref) (value (psym pseudosymbol) (sym symbol))
   "Set the part or property that %REF reads, both in PSYM and in the symbol it
-stands for.  The name and the package can't be set, and signal an error."
+stands for.  The name and the package can't be set, and signal an error, as
+does any part of a symbol with no home package."
   (let ((symbol (store-symbol psym)))
     (case (find-keyword (symbol-name sym))
       (:value (setf (symbol-value symbol) value

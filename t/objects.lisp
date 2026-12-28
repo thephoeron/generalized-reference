@@ -122,6 +122,35 @@
       (setf (symbol-plist internal) nil)
       (unintern internal pkg))))
 
+(deftest package-symbol-without-home
+    (:suite objects :claim "A symbol accessible in a package but with no home package answers NIL for :PACKAGE and :PACKAGE-NAME and its other parts as usual, and setting a part signals an error and changes nothing; before 1.3.0 reading signalled an error")
+  (let* ((pkg (find-package :generalized-reference-fixture))
+         (home (make-package "%GR-HOME" :use '()))
+         (symbol (intern "%GR-HOMELESS" home)))
+    (unwind-protect
+         (progn
+           (setf (symbol-value symbol) 42
+                 (get symbol :colour) :red)
+           (import symbol pkg)
+           (unintern symbol home)
+           (expect-equal nil (symbol-package symbol) :description "the test's own premise")
+           (dolist (key (list symbol "%GR-HOMELESS"))
+             (expect-equal nil (ref pkg key :package))
+             (expect-equal nil (ref pkg key :package-name))
+             (expect-equal "%GR-HOMELESS" (ref pkg key :name))
+             (expect-equal 42 (ref pkg key :value))
+             (expect-equal :not-bound (ref pkg key :function))
+             (expect-equal :red (ref pkg key :colour)))
+           (expect (search "no home package"
+                           (handler-case (progn (setf ($ pkg symbol :value) 1) "")
+                             (error (e) (princ-to-string e))))
+                   "the error says why")
+           (expect-signals error (setf ($ pkg symbol :colour) :blue))
+           (expect-equal 42 (symbol-value symbol))
+           (expect-equal :red (get symbol :colour)))
+      (unintern symbol pkg)
+      (delete-package home))))
+
 (deftest package-known-answers (:suite objects :claim "The fixture package's symbols give their cells and properties by hand")
   (let ((pkg (find-package :generalized-reference-fixture)))
     (expect-equal 42 (ref pkg 'generalized-reference-fixture:bound-only :value))

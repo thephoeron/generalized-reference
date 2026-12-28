@@ -184,7 +184,10 @@
                   (getf store key)))
              ((proper-alist-p store) (cdr (assoc key store)))
              (t (let ((p (position key store :test #'equalp))) (and p (nthcdr p store))))))
-     (plist-with-keyword-and-symbol plist-keyword-holding-nil setf-plist-key-to-nil)))
+     (plist-with-keyword-and-symbol plist-keyword-holding-nil setf-plist-key-to-nil))
+    ("a symbol with no home package signals an error (1.2.0)"
+     (defun home-package-name (symbol) (package-name (symbol-package symbol)))
+     (package-symbol-without-home)))
   "Each break: its name, the form that makes it, and the tests that should
 catch it.")
 (defun verdicts (tests &optional (seed 20261215))
