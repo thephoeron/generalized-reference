@@ -59,6 +59,13 @@ the one before it, which are all that a series lookup uses."
         for index in indices
         while (> index last) collect index))
 
+(defparameter +endless+
+  '(series:scan-fn t (lambda () 0)
+                   (lambda (n) (if (< n 50) (1+ n) (error "Read past the last element needed."))))
+  "A form for the series 0, 1, 2 and so on that stands for an endless one: it
+signals an error at 51, so a lookup that doesn't stop fails its test instead
+of never returning.")
+
 (defun compile-quietly (form)
   "A function that evaluates FORM, compiled without printing anything, and as a
 second value what SERIES complained of in FORM, or NIL if it could fuse it."
@@ -120,3 +127,17 @@ second value what SERIES complained of in FORM, or NIL if it could fuse it."
       (compile-quietly '(series:collect (ref (series:scan-range :from 0 :upto 9) 2)))
     (expect-equal '(2) (funcall function))
     (expect complaint)))
+
+(deftest series-lookups-stop
+    (:suite series-objects
+     :claim "A lookup by an index or by a list or vector of indices ends on an endless series, by function and by REF; before 1.4.0 REF never returned")
+  (loop for (expected form)
+          in `(((2) (series:collect (series-ref ,+endless+ 2)))
+               ((0 3) (series:collect (series-ref-all ,+endless+ '(0 3))))
+               (() (series:collect (series-ref-all ,+endless+ '())))
+               ((2) (series:collect (ref ,+endless+ 2)))
+               (() (series:collect (ref ,+endless+ -1)))
+               ((0 3) (series:collect (ref ,+endless+ '(0 3))))
+               ((0 3) (series:collect (ref ,+endless+ #(0 3))))
+               ((2) (series:collect (ref ,+endless+ '(2 0 3)))))
+        do (expect-equal expected (funcall (compile-quietly form)))))

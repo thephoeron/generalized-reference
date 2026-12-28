@@ -294,23 +294,23 @@ STORE does."
 
 (defmethod %ref ((store structure-object) (index integer))
   "If STORE is a series, a series of its one element at INDEX, empty if there
-is none; otherwise :NOT-SERIES-ELEMENT."
+is none, as SERIES-REF answers; otherwise :NOT-SERIES-ELEMENT."
   (if (series-p store)
-      (choose (mask (scan (list index))) store)
+      (series-ref store index)
       :not-series-element))
 
 (defmethod %ref ((store structure-object) (indices sequence))
   "If STORE is a series, a series of its elements at INDICES, which should be
-increasing; otherwise :NOT-SERIES-ELEMENTS."
+increasing, as SERIES-REF-ALL answers; otherwise :NOT-SERIES-ELEMENTS."
   (if (series-p store)
-      (choose (mask (scan indices)) store)
+      (series-ref-all store indices)
       :not-series-elements))
 
 (defmethod %ref ((store structure-object) (key function))
-  "If STORE is a series, a series of its elements for which KEY is true;
-otherwise :NOT-SERIES-CHOICE."
+  "If STORE is a series, a series of its elements for which KEY is true, as
+SERIES-REF-IF answers; otherwise :NOT-SERIES-CHOICE."
   (if (series-p store)
-      (choose-if key store)
+      (series-ref-if store key)
       :not-series-choice))
 
 (defun ref (&rest references)
