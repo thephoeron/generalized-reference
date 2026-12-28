@@ -34,9 +34,6 @@ shape, in this order:
 2. **Association list:** a proper list whose every element is a cons.
 3. **Any other proper list** is searched by element.
 
-`nil` as a container is always the empty list, never the symbol, so any symbol
-or string looked up in it answers `nil`.
-
 A short list of symbols can therefore be taken for a property list, when it
 has an even number of them:
 
@@ -46,6 +43,9 @@ has an even number of them:
 ($ '(x y) 'y)
 ;; => NIL
 ```
+
+`nil` as a container is always the empty list, never the symbol, so any symbol
+or string looked up in it answers `nil`.
 
 ## Property Lists
 
