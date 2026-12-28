@@ -187,7 +187,38 @@
      (plist-with-keyword-and-symbol plist-keyword-holding-nil setf-plist-key-to-nil))
     ("a symbol with no home package signals an error (1.2.0)"
      (defun home-package-name (symbol) (package-name (symbol-package symbol)))
-     (package-symbol-without-home)))
+     (package-symbol-without-home))
+    ("SERIES-REF answers the element after the index"
+     (series::defun series-ref (series index)
+       (declare (optimizable-series-function) (type (series t) series) (off-line-port series))
+       (subseries series (1+ index) (+ index 2)))
+     (series-ref-agrees series-lookups-fuse series-lookups-stop))
+    ("SERIES-REF-ALL answers everything up to the largest index"
+     (series::defun series-ref-all (series indices)
+       (declare (optimizable-series-function) (type (series t) series) (off-line-port series))
+       (subseries series 0 (1+ (reduce #'max indices :initial-value -1))))
+     (series-ref-all-agrees series-lookups-fuse series-lookups-stop))
+    ("SERIES-REF-ALL reads on after the largest index"
+     (series::defun series-ref-all (series indices)
+       (declare (optimizable-series-function) (type (series t) series) (off-line-port series 0))
+       (choose (mask (scan 'list (coerce indices 'list))) series))
+     (series-lookups-stop))
+    ("SERIES-REF-IF answers what the function refuses"
+     (series::defun series-ref-if (series predicate)
+       (declare (optimizable-series-function) (type (series t) series) (off-line-port series))
+       (choose-if (lambda (element) (not (cl:funcall predicate element))) series))
+     (series-ref-if-agrees series-lookups-fuse))
+    ("SERIES-REF defined without SERIES knowing it"
+     (series::defun series-ref (series index) (subseries series index (1+ index)))
+     (series-lookups-fuse))
+    ("series index read past the element found (1.2.0)"
+     (defmethod %ref ((store structure-object) (index integer))
+       (if (series-p store) (choose (mask (scan (list index))) store) :not-series-element))
+     (series-lookups-stop))
+    ("series indices read past the last (1.2.0)"
+     (defmethod %ref ((store structure-object) (indices sequence))
+       (if (series-p store) (choose (mask (scan indices)) store) :not-series-elements))
+     (series-lookups-stop)))
   "Each break: its name, the form that makes it, and the tests that should
 catch it.")
 (defun verdicts (tests &optional (seed 20261215))

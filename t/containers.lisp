@@ -99,7 +99,7 @@ integers below 20, strings K0 to K19 and the keywords of +KEYS+."
 
 (deftest symbol-property-by-string
     (:suite containers :trials 150 :evidence (:max-failure-rate 1/50)
-     :claim "A symbol and a string answer GET's value for the keyword of that name, with its case; before 1.3.0 this signalled an error")
+     :claim "A symbol and a string answer GET's value for the keyword of that name, with its case; before 1.4.0 this signalled an error")
   (with-factors ((props (plists +keys+)) (key (one-of +keys+)))
     (let ((symbol (make-symbol "SPECIMEN")))
       (setf (symbol-plist symbol) props)

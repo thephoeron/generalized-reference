@@ -67,7 +67,7 @@ REF must not call it."
         (expect-equal (getf before other) (getf place other))))))
 
 (deftest setf-plist-key-to-nil
-    (:suite setf-places :claim "REF answers NIL after NIL is set, in a plist holding a keyword and another symbol of the same name; before 1.3.0 it answered the symbol's own value")
+    (:suite setf-places :claim "REF answers NIL after NIL is set, in a plist holding a keyword and another symbol of the same name; before 1.4.0 it answered the symbol's own value")
   (let ((place (list :a 5 'a 7)))
     (setf ($ place 'a) nil)
     (expect-equal (list :a nil 'a 7) place :description "the keyword's value is set")
@@ -299,7 +299,7 @@ REF must not call it."
     (expect-signals error (macroexpand '(setf (ref x) 1)) :description "a key is required")))
 
 (deftest setf-on-nil-itself
-    (:suite setf-places :claim "%REF's own SETF on NIL signals an error, as on any list without the key, and leaves NIL's property list alone; before 1.3.0 a symbol key was written there")
+    (:suite setf-places :claim "%REF's own SETF on NIL signals an error, as on any list without the key, and leaves NIL's property list alone; before 1.4.0 a symbol key was written there")
   (let ((before (copy-list (symbol-plist nil))))
     (unwind-protect
          (progn

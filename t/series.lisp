@@ -68,8 +68,11 @@ of never returning.")
 
 (defun compile-quietly (form)
   "A function that evaluates FORM, compiled without printing anything, and as a
-second value what SERIES complained of in FORM, or NIL if it could fuse it."
-  (let ((series:*last-series-error* nil)
+second value what SERIES complained of in FORM, or NIL if it could fuse it.
+SERIES's cache of expansions is off, because a form found there is expanded
+without complaint."
+  (let ((series:*series-expression-cache* nil)
+        (series:*last-series-error* nil)
         (series:*suppress-series-warnings* nil)
         (*standard-output* (make-broadcast-stream))
         (*error-output* (make-broadcast-stream)))

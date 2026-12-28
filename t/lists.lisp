@@ -52,7 +52,7 @@
 
 (deftest plist-with-keyword-and-symbol
     (:suite lists :trials 150 :evidence (:max-failure-rate 1/50)
-     :claim "In a plist holding a keyword and another symbol of the same name, the symbol reads the keyword's value, NIL included; before 1.3.0 a NIL there gave way to the symbol's own value")
+     :claim "In a plist holding a keyword and another symbol of the same name, the symbol reads the keyword's value, NIL included; before 1.4.0 a NIL there gave way to the symbol's own value")
   (with-factors ((plist (plists +keys+)) (value (values-gen)) (probe (one-of +symbols+)))
     (let ((keyword (find (symbol-name probe) +keys+ :key #'symbol-name :test #'string=)))
       (expect-equal (if (member keyword (plist-keys plist)) (getf plist keyword) value)
@@ -111,7 +111,7 @@
   (expect-equal '(#\b 3) (ref '(1 #\b 3) "B")))
 
 (deftest nil-is-the-empty-list
-    (:suite lists :claim "NIL as a container answers NIL for any symbol or string, whatever NIL's own property list holds; before 1.3.0 a symbol read that property list")
+    (:suite lists :claim "NIL as a container answers NIL for any symbol or string, whatever NIL's own property list holds; before 1.4.0 a symbol read that property list")
   (unwind-protect
        (progn
          (setf (get nil :%gr-on-nil) :stray)

@@ -93,7 +93,7 @@
 
 (deftest package-symbol-by-string
     (:suite objects :trials 150 :evidence (:max-failure-rate 1/50)
-     :claim "A package and a string answer the same parts as the package and the symbol of that name; before 1.3.0 this signalled an error or answered :NOT-SERIES-ELEMENTS")
+     :claim "A package and a string answer the same parts as the package and the symbol of that name; before 1.4.0 this signalled an error or answered :NOT-SERIES-ELEMENTS")
   (with-factors ((symbol (cl-symbols)))
     (let* ((pkg (find-package :common-lisp))
            (by-symbol (ref pkg symbol))
@@ -123,7 +123,7 @@
       (unintern internal pkg))))
 
 (deftest package-symbol-without-home
-    (:suite objects :claim "A symbol accessible in a package but with no home package answers NIL for :PACKAGE and :PACKAGE-NAME and its other parts as usual, and setting a part signals an error and changes nothing; before 1.3.0 reading signalled an error")
+    (:suite objects :claim "A symbol accessible in a package but with no home package answers NIL for :PACKAGE and :PACKAGE-NAME and its other parts as usual, and setting a part signals an error and changes nothing; before 1.4.0 reading signalled an error")
   (let* ((pkg (find-package :generalized-reference-fixture))
          (home (make-package "%GR-HOME" :use '()))
          (symbol (intern "%GR-HOMELESS" home)))
