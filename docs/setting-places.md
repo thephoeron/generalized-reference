@@ -219,7 +219,8 @@ where reading looks for it. A keyword that doesn't exist yet is made:
 ```
 
 **Through a package,** `:value`, `:function` and properties change the
-symbol itself. `:name`, `:package` and `:package-name` can't be set.
+symbol itself. `:name`, `:package` and `:package-name` can't be set, and
+neither can any part of a symbol that has no home package.
 
 ```lisp
 (defparameter *limit* 10)

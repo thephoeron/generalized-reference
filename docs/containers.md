@@ -63,8 +63,8 @@ so `:a`, `a` and `"A"` all find a value stored under `:a`:
 ;; => 1
 ```
 
-A symbol that isn't a keyword is then looked for as it is. A keyword or a
-string finds only keywords:
+If the list has no such keyword, a symbol is then looked for as it is. A
+keyword or a string finds only keywords:
 
 ```lisp
 ($ *plist* 'c)
@@ -72,6 +72,14 @@ string finds only keywords:
 ($ *plist* :c)
 ;; => NIL
 ($ *plist* "C")
+;; => NIL
+```
+
+A keyword that is there answers even when its value is `nil`, and another
+symbol of the same name is passed over:
+
+```lisp
+($ '(:a nil a 7) 'a)
 ;; => NIL
 ```
 
@@ -279,8 +287,8 @@ here. The next key asks for one part of it:
 | Key | Answers |
 |---|---|
 | `:name` | the symbol's name |
-| `:package` | its home package |
-| `:package-name` | the name of its home package |
+| `:package` | its home package, or `nil` if it has none |
+| `:package-name` | the name of its home package, or `nil` if it has none |
 | `:value` | its value as a variable, or `:not-bound` |
 | `:function` | its global function definition, or `:not-bound` |
 | any other symbol | the value of that property on its property list, or `nil` |

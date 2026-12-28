@@ -278,12 +278,12 @@ changes Lisp code, a system definition or the CI itself, on Ubuntu 24.04
 
 | Implementation | Version | Result |
 |----------------|---------|--------|
-| SBCL | 2.6.11 (sbcl.org binary release) | passes: 60 tests, 5474 trials |
-| Clozure CL | 1.14 (binary release) | passes: 60 tests, 5474 trials |
-| ECL | 21.2.1 (Ubuntu's package; ECL publishes no Linux binaries) | passes: 60 tests, 5474 trials |
-| ABCL | 1.9.2 (abcl.org binary release, on OpenJDK 17.0.21.1) | passes: 60 tests, 5474 trials |
-| CLISP | 2.49.93+ (Ubuntu's package 1:2.49.20210628.gitde01f0f-3.1build3) | passes: 60 tests, 5474 trials |
-| CMUCL | 21f (common-lisp.net binary release) | passes: 60 tests, 5474 trials |
+| SBCL | 2.6.11 (sbcl.org binary release) | passes: 64 tests, 5627 trials |
+| Clozure CL | 1.14 (binary release) | passes: 64 tests, 5627 trials |
+| ECL | 21.2.1 (Ubuntu's package; ECL publishes no Linux binaries) | passes: 64 tests, 5627 trials |
+| ABCL | 1.9.2 (abcl.org binary release, on OpenJDK 17.0.21.1) | passes: 64 tests, 5627 trials |
+| CLISP | 2.49.93+ (Ubuntu's package 1:2.49.20210628.gitde01f0f-3.1build3) | passes: 64 tests, 5627 trials |
+| CMUCL | 21f (common-lisp.net binary release) | passes: 64 tests, 5627 trials |
 
 Clasp is not in CI for now: the dependency series does not compile on the
 Clasp 3.0.1 nightly ([#10][]).

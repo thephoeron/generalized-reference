@@ -30,6 +30,14 @@ class changes.
   wrote on `NIL`'s own property list, and references below a missing key, such
   as `($ '(:a 1) :missing :key)`, then read it. It now signals an error, as it
   does for any other list without the key. `(setf (ref ...))` was not affected.
+- In a property list holding both `:a` and `a`, reading by `a` passed over the
+  keyword when its value was `NIL`, but setting didn't, so a `NIL` set by `a`
+  read back as the other value. Reading now takes the keyword whenever the
+  list has it.
+- A symbol with no home package signalled an error when looked up in a package
+  where it is accessible. Its `:package` and `:package-name` now answer `NIL`,
+  and its other parts answer as usual. Its parts can't be set, and the error
+  says why.
 - The README said that association lists don't support lookup by keyword. A
   keyword finds a pair stored under that keyword.
 - The docstrings were checked against the code. Those of `ref`, `$` and `%ref`
@@ -49,6 +57,9 @@ These calls answer differently as a result:
   `($ table :missing :key)` already did.
 - `($ nil :key)` always answers `NIL`. The property list of the symbol `NIL`
   can still be read through its package.
+- `($ '(:a nil a 7) 'a)` answers `NIL`, not 7.
+- `($ package symbol)` no longer signals an error for a symbol with no home
+  package.
 - A program that defined its own methods on `%ref` for a symbol or a package
   and a string, or for `null`, replaces the library's.
 
