@@ -54,7 +54,8 @@ package can use it whole:
 Conventions used on every page:
 
 - `;; =>` gives the values of the form above it, separated by commas, and
-  `;; signals` gives a type of the condition the form above it signals.
+  `;; signals` gives a type of the condition that form signals. A definition
+  whose value doesn't matter has neither.
 - Each page's examples run in order in a fresh image, in the package
   `genref-user` above, and give what is shown on SBCL 2.6.11. The README
   lists [the other Lisps](https://github.com/thephoeron/generalized-reference#platform-support)
