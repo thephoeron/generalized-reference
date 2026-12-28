@@ -175,7 +175,16 @@
      (setf-symbol-property-by-string))
     ("package symbol by string ignores case"
      (defmethod %ref ((pkg package) (name string)) (%ref pkg (make-symbol (string-upcase name))))
-     (package-symbol-by-string)))
+     (package-symbol-by-string))
+    ("plist keyword holding NIL gives way to the symbol (1.2.0)"
+     (defmethod %ref ((store list) (key symbol))
+       (cond ((property-list-p store)
+              (or (multiple-value-bind (keyword found) (find-keyword (symbol-name key))
+                    (and found (getf store keyword)))
+                  (getf store key)))
+             ((proper-alist-p store) (cdr (assoc key store)))
+             (t (let ((p (position key store :test #'equalp))) (and p (nthcdr p store))))))
+     (plist-with-keyword-and-symbol plist-keyword-holding-nil setf-plist-key-to-nil)))
   "Each break: its name, the form that makes it, and the tests that should
 catch it.")
 (defun verdicts (tests &optional (seed 20261215))

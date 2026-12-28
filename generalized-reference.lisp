@@ -191,13 +191,11 @@ symbol in *PACKAGE*, or else the first of that name from any package."
   nil)
 
 (defmethod %ref ((store list) (key symbol))
-  "In a p-list, the value under the keyword of KEY's name, or if that is NIL,
-under KEY itself; in an a-list, the CDR of the pair whose key is KEY; in any
-other proper list, the tail that starts at KEY.  NIL if KEY is missing."
-  (cond ((property-list-p store)
-         (or (multiple-value-bind (keyword found) (find-keyword (symbol-name key))
-               (and found (getf store keyword)))
-             (getf store key)))
+  "In a p-list, the value under the keyword of KEY's name if STORE has it, even
+if that is NIL, or else under KEY itself; in an a-list, the CDR of the pair
+whose key is KEY; in any other proper list, the tail that starts at KEY.  NIL
+if KEY is missing."
+  (cond ((property-list-p store) (cadr (plist-key store key)))
         ((proper-alist-p store) (cdr (assoc key store)))
         (t (let ((position (position key store :test #'equalp)))
              (and position (nthcdr position store))))))
@@ -398,8 +396,8 @@ order, or NIL if none is."
 
 (defun plist-key (plist key)
   "The tail of PLIST that starts at KEY, or NIL: at the keyword of KEY's name
-if PLIST has it, or else at KEY itself if KEY is a symbol.  %REF reads in the
-same order, but also passes over a keyword whose value is NIL."
+if PLIST has it, or else at KEY itself if KEY is a symbol.  Reading and
+setting both find a symbol key with it."
   (etypecase key
     (symbol (multiple-value-bind (keyword found) (find-keyword (symbol-name key))
               (if found (plist-tail plist keyword key) (plist-tail plist key))))

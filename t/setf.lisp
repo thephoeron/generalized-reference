@@ -66,6 +66,13 @@ REF must not call it."
       (dolist (other (remove key (plist-keys before)))
         (expect-equal (getf before other) (getf place other))))))
 
+(deftest setf-plist-key-to-nil
+    (:suite setf-places :claim "REF answers NIL after NIL is set, in a plist holding a keyword and another symbol of the same name; before 1.3.0 it answered the symbol's own value")
+  (let ((place (list :a 5 'a 7)))
+    (setf ($ place 'a) nil)
+    (expect-equal (list :a nil 'a 7) place :description "the keyword's value is set")
+    (expect-equal nil ($ place 'a))))
+
 (deftest setf-existing-alist-key
     (:suite setf-places :trials 150 :evidence (:max-failure-rate 1/50)
      :claim "Setting a key an alist has, by symbol or by name, changes its pair in place")
