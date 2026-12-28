@@ -17,6 +17,9 @@ class changes.
   by its exact name, answers `:NOT-FOUND` for a name the package doesn't have,
   and interns nothing. `(setf ($ package "NAME" :value) ...)` follows from it.
 - A user manual in `docs/`, with an API reference.
+- A docstring for every package, class, slot, function, macro, method and
+  variable that lacked one, in the library and its tests. Slot accessors are
+  documented by their slots.
 
 ### Fixed
 
@@ -29,6 +32,10 @@ class changes.
   does for any other list without the key. `(setf (ref ...))` was not affected.
 - The README said that association lists don't support lookup by keyword. A
   keyword finds a pair stored under that keyword.
+- The docstrings were checked against the code. Those of `ref`, `$` and `%ref`
+  now say what a key may be, what a missing one answers, and that `ref` and
+  `$` are SETF-able; several internal ones left out an error, a `NIL` answer
+  or a limit.
 
 ### Changed
 

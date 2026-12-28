@@ -16,12 +16,15 @@
   (:export #:ref
            #:$
            #:%ref
-           #:series-p))
+           #:series-p)
+  (:documentation "Read and set places in nested data by any sequence of keys: REF and its
+shorthand $, both SETF-able; %REF, to specialize for your own types; and
+SERIES-P."))
 
 (in-package :generalized-reference)
 
 (defun series-p (obj)
-  "True if OBJ is a SERIES object."
+  "T if OBJ is a series from the SERIES library, NIL otherwise."
   (typecase obj
     (series t)
     (otherwise nil)))
@@ -46,14 +49,16 @@ exists.  The second value is true when it exists."
 ;;; its PROPER-LIST-P and PROPERTY-LIST-P did.
 
 (defun proper-list-p (object)
-  "True if OBJECT is a proper list: NIL, or conses ending in NIL."
+  "True if OBJECT is a proper list: NIL, or conses ending in NIL.  Never
+returns for a circular list."
   (loop (typecase object
           (null (return t))
           (cons (setf object (cdr object)))
           (t (return nil)))))
 
 (defun property-list-p (object)
-  "True if OBJECT is a proper list of alternating symbol keys and values."
+  "True if OBJECT is a proper list of alternating symbol keys and values, NIL
+included.  Never returns for a circular list whose keys are all symbols."
   (loop (typecase object
           (null (return t))
           (cons (unless (and (symbolp (car object)) (consp (cdr object)))
@@ -66,7 +71,8 @@ exists.  The second value is true when it exists."
   '(and list (satisfies property-list-p)))
 
 (defun proper-alist-p (object)
-  "True if OBJECT is a proper list whose every element is a cons."
+  "True if OBJECT is a proper list whose every element is a cons, NIL included.
+Never returns for a circular list."
   (and (proper-list-p object) (every #'consp object)))
 
 (defun reader-applies-p (name object)
@@ -82,16 +88,30 @@ method applicable to OBJECT, as a slot reader is."
            t))))
 
 (defclass pseudosymbol ()
-  ((name :type string-designator :initarg :name :accessor pseudosymbol-name)
-   (pkg-name :type (or string-designator nil) :initarg :package-name :accessor pseudosymbol-package-name)
-   (value-slot :initarg :value :accessor pseudosymbol-value)
-   (function-slot :initarg :function :accessor pseudosymbol-function)
-   (plist :type property-list :initarg :plist :accessor pseudosymbol-plist)))
+  ((name :type string-designator :initarg :name :accessor pseudosymbol-name
+         :documentation "The symbol's name.")
+   (pkg-name :type (or string-designator nil) :initarg :package-name :accessor pseudosymbol-package-name
+             :documentation "The name of the symbol's home package.")
+   (value-slot :initarg :value :accessor pseudosymbol-value
+               :documentation "The symbol's value as a dynamic variable, or :NOT-BOUND.")
+   (function-slot :initarg :function :accessor pseudosymbol-function
+                  :documentation "The symbol's global function definition, or :NOT-BOUND.")
+   (plist :type property-list :initarg :plist :accessor pseudosymbol-plist
+          :documentation "The symbol's property list, as SYMBOL-PLIST gives it."))
+  (:documentation "What %REF answers for a symbol in a package: the parts of the symbol, which
+the next key chooses from.  The value and function are those it had when it
+was looked up; setting a part through SETF of REF changes the symbol too."))
 
 (defgeneric %ref (alice rabbit-hole)
-  (:documentation "The generic function for reducing pairwise over arbitrary structures of data by place identifier."))
+  (:documentation "Look up one key, RABBIT-HOLE, in one container, ALICE, and answer what is
+there.  REF calls it once for each key.  Specialize it on your own type, and
+on the type of its keys, to make REF and $ read that type; specialize
+(SETF %REF) to make them set it.  A container and key that no method takes
+signal an error."))
 
 (defmethod %ref ((pkg package) (sym symbol))
+  "The pseudosymbol of the symbol in PKG with the same name as SYM, or
+:NOT-FOUND.  Finds internal and inherited symbols too, and interns nothing."
   (multiple-value-bind (the-sym status) (find-symbol (symbol-name sym) pkg)
     (if (null status)
         :not-found
@@ -103,11 +123,15 @@ method applicable to OBJECT, as a slot reader is."
           :plist (symbol-plist the-sym)))))
 
 (defmethod %ref ((pkg package) (name string))
-  "The pseudosymbol of the symbol named NAME in PKG, or :NOT-FOUND."
+  "The pseudosymbol of the symbol in PKG with the exact name NAME, or
+:NOT-FOUND.  Finds internal and inherited symbols too, and interns nothing."
   ;; The method above uses only the symbol's name, and MAKE-SYMBOL interns nothing.
   (%ref pkg (make-symbol name)))
 
 (defmethod %ref ((psym pseudosymbol) (sym symbol))
+  "The part of PSYM that SYM names, in whatever package SYM is: NAME, PACKAGE,
+PACKAGE-NAME, VALUE or FUNCTION.  Any other SYM answers the property stored
+under that same symbol, or NIL."
   (case (find-keyword (symbol-name sym))
     (:name (pseudosymbol-name psym))
     (:package (find-package (pseudosymbol-package-name psym)))
@@ -117,6 +141,8 @@ method applicable to OBJECT, as a slot reader is."
     (otherwise (getf (pseudosymbol-plist psym) sym))))
 
 (defmethod %ref ((psym pseudosymbol) (sym-name string))
+  "The part or property of PSYM under the keyword named SYM-NAME, or NIL if
+there is no such keyword."
   (multiple-value-bind (keyword found) (find-keyword sym-name)
     (if found (%ref psym keyword) nil)))
 
@@ -128,6 +154,10 @@ method applicable to OBJECT, as a slot reader is."
 ;;       (reduce #'getf (%ref (read f) (car rabbit-hole)) (cdr rabbit-hole)))))
 
 (defmethod %ref ((store standard-object) (slot-name symbol))
+  "The value of the slot SLOT-NAME in STORE, or :NOT-BOUND.  It is read through
+the generic function SLOT-NAME if that takes one argument and has a method
+for STORE, and with SLOT-VALUE if not, or if that answers NIL.  A name that
+isn't a slot goes to SLOT-MISSING, which signals an error by default."
   (if (slot-boundp store slot-name)
       (or (and (reader-applies-p slot-name store)
                (funcall slot-name store))
@@ -135,6 +165,8 @@ method applicable to OBJECT, as a slot reader is."
       :not-bound))
 
 (defmethod %ref ((store standard-object) (slot-name string))
+  "As for a symbol, with the slot named SLOT-NAME: the slot whose name is that
+symbol in *PACKAGE*, or else the first of that name from any package."
   (let ((slots (mapcar #'slot-definition-name (class-slots (class-of store)))))
     (%ref store
           (multiple-value-bind (symbol found) (find-name slot-name)
@@ -144,6 +176,7 @@ method applicable to OBJECT, as a slot reader is."
                   (t (make-symbol slot-name)))))))
 
 (defmethod %ref ((store hash-table) (hash-key t))
+  "The value of HASH-KEY in STORE, or :NOT-FOUND, with GETHASH's second value."
   (gethash hash-key store :not-found))
 
 ;; NIL as a container is the empty list, not the symbol: without these, the
@@ -158,6 +191,9 @@ method applicable to OBJECT, as a slot reader is."
   nil)
 
 (defmethod %ref ((store list) (key symbol))
+  "In a p-list, the value under the keyword of KEY's name, or if that is NIL,
+under KEY itself; in an a-list, the CDR of the pair whose key is KEY; in any
+other proper list, the tail that starts at KEY.  NIL if KEY is missing."
   (cond ((property-list-p store)
          (or (multiple-value-bind (keyword found) (find-keyword (symbol-name key))
                (and found (getf store keyword)))
@@ -167,6 +203,10 @@ method applicable to OBJECT, as a slot reader is."
              (and position (nthcdr position store))))))
 
 (defmethod %ref ((store list) (key string))
+  "In a p-list, the value under the keyword named KEY; in an a-list, the CDR of
+the pair whose key is the symbol of that name in *PACKAGE*; in any other
+proper list, the tail that starts at the first symbol, string or character
+of that name, ignoring case.  NIL if KEY is missing.  Interns nothing."
   (cond ((property-list-p store)
          (multiple-value-bind (keyword found) (find-keyword key)
            (and found (getf store keyword))))
@@ -180,12 +220,15 @@ method applicable to OBJECT, as a slot reader is."
              (and position (nthcdr position store))))))
 
 (defmethod %ref ((store vector) (index integer))
+  "The element of STORE at INDEX, as by AREF."
   (aref store index))
 
 (defmethod %ref ((store array) (indices sequence))
+  "The element of STORE at INDICES, one for each dimension, as by AREF."
   (apply #'aref store (coerce indices 'list)))
 
 (defmethod %ref ((store symbol) (prop symbol))
+  "The property of STORE under the keyword of PROP's name, or NIL."
   (multiple-value-bind (keyword found) (find-keyword (symbol-name prop))
     (and found (get store keyword))))
 
@@ -195,32 +238,56 @@ method applicable to OBJECT, as a slot reader is."
     (and found (get store keyword))))
 
 (defmethod %ref ((store structure-object) (selection structure-object))
+  "If STORE is a series, a series of its elements at the indices in SELECTION,
+a series of increasing integers; otherwise :NOT-SERIES-OBJECT."
   (if (series-p store)
       (choose (mask selection) store)
       :not-series-object))
 
 (defmethod %ref ((store structure-object) (index integer))
+  "If STORE is a series, a series of its one element at INDEX, empty if there
+is none; otherwise :NOT-SERIES-ELEMENT."
   (if (series-p store)
       (choose (mask (scan (list index))) store)
       :not-series-element))
 
 (defmethod %ref ((store structure-object) (indices sequence))
+  "If STORE is a series, a series of its elements at INDICES, which should be
+increasing; otherwise :NOT-SERIES-ELEMENTS."
   (if (series-p store)
       (choose (mask (scan indices)) store)
       :not-series-elements))
 
 (defmethod %ref ((store structure-object) (key function))
+  "If STORE is a series, a series of its elements for which KEY is true;
+otherwise :NOT-SERIES-CHOICE."
   (if (series-p store)
       (choose-if key store)
       :not-series-choice))
 
 (defun ref (&rest references)
-  "The main interface for generalized reference by pairwise reduction over a
-   parameter list of place identifiers."
+  "Follow REFERENCES, a container and then any number of keys, and answer what
+the last key names.  Each key is looked up by %REF in the answer to the one
+before it.  With a container alone, answers the container.
+
+A key is:
+- a symbol or string in a p-list, an a-list, any other proper list, a CLOS
+  object, a symbol's own p-list or a package;
+- any object in a hash table;
+- an index in a vector, or a sequence of indices in any array;
+- an index, a sequence or series of indices, or a predicate in a series.
+
+A missing key answers NIL in a list or a symbol, and :NOT-FOUND in a hash
+table or a package; an unbound slot answers :NOT-BOUND.  A series answers a
+series of the elements found.  A name that isn't a slot, and a key that no
+method of %REF takes, signal an error, as an index out of range normally does.
+
+SETF of REF changes the place that the same references read."
   (reduce #'%ref references))
 
 (defmacro $ (&rest references)
-  "Convenience macro for generalized reference."
+  "Shorthand for REF: expands to a call to REF with the same REFERENCES, and
+can be used with SETF as REF can.  Pass #'REF where a function is needed."
   `(ref ,@references))
 
 ;;; SETF.  (SETF (REF place key...) value) changes the place that REF reads.
@@ -233,8 +300,10 @@ method applicable to OBJECT, as a slot reader is."
 ;;; (SETF %REF).
 
 (defgeneric (setf %ref) (value alice rabbit-hole)
-  (:documentation "Set the place that %REF reads in ALICE under RABBIT-HOLE to VALUE.
-Answers VALUE.  Specialize it to make REF SETF-able for your own types."))
+  (:documentation "Set the place that %REF reads in ALICE under RABBIT-HOLE to VALUE, and
+answer VALUE.  It changes ALICE itself, so it signals an error for a key that
+a p-list or an a-list doesn't have, which SETF of REF can add.  Specialize it
+to make REF SETF-able for your own types."))
 
 (defun writer-applies-p (name value object)
   "True if (SETF NAME) is a generic function with a method for VALUE and
@@ -247,7 +316,8 @@ OBJECT, so it can be used as the slot's writer."
              t)))))
 
 (defun store-symbol (psym)
-  "The symbol that PSYM, a pseudosymbol, was made from."
+  "The symbol that has PSYM's name in the package PSYM names, which is the one
+PSYM was made from.  Signals an error if there is no longer any."
   (multiple-value-bind (symbol status)
       (find-symbol (pseudosymbol-name psym) (pseudosymbol-package-name psym))
     (if status
@@ -256,6 +326,8 @@ OBJECT, so it can be used as the slot's writer."
                (pseudosymbol-package-name psym)))))
 
 (defmethod (setf %ref) (value (psym pseudosymbol) (sym symbol))
+  "Set the part or property that %REF reads, both in PSYM and in the symbol it
+stands for.  The name and the package can't be set, and signal an error."
   (let ((symbol (store-symbol psym)))
     (case (find-keyword (symbol-name sym))
       (:value (setf (symbol-value symbol) value
@@ -269,14 +341,19 @@ OBJECT, so it can be used as the slot's writer."
                  value))))
 
 (defmethod (setf %ref) (value (psym pseudosymbol) (sym-name string))
+  "As for the keyword named SYM-NAME, made if missing."
   (setf (%ref psym (intern sym-name :keyword)) value))
 
 (defmethod (setf %ref) (value (store standard-object) (slot-name symbol))
+  "Set the slot SLOT-NAME of STORE, through the generic function
+(SETF SLOT-NAME) if it has a method for VALUE and STORE, and with SETF of
+SLOT-VALUE otherwise."
   (if (writer-applies-p slot-name value store)
       (funcall (fdefinition (list 'setf slot-name)) value store)
       (setf (slot-value store slot-name) value)))
 
 (defmethod (setf %ref) (value (store standard-object) (slot-name string))
+  "As for a symbol, with the slot named SLOT-NAME, found as %REF finds it."
   (let ((slots (mapcar #'slot-definition-name (class-slots (class-of store)))))
     (setf (%ref store
                 (multiple-value-bind (symbol found) (find-name slot-name)
@@ -287,15 +364,19 @@ OBJECT, so it can be used as the slot's writer."
           value)))
 
 (defmethod (setf %ref) (value (store hash-table) (hash-key t))
+  "Set the value of HASH-KEY in STORE, adding the key if it is missing."
   (setf (gethash hash-key store) value))
 
 (defmethod (setf %ref) (value (store vector) (index integer))
+  "Set the element of STORE at INDEX, as by SETF of AREF."
   (setf (aref store index) value))
 
 (defmethod (setf %ref) (value (store array) (indices sequence))
+  "Set the element of STORE at INDICES, as by SETF of AREF."
   (setf (apply #'aref store (coerce indices 'list)) value))
 
 (defmethod (setf %ref) (value (store symbol) (prop symbol))
+  "Set the property of STORE under the keyword of PROP's name, made if missing."
   (setf (get store (intern (symbol-name prop) :keyword)) value))
 
 (defmethod (setf %ref) (value (store symbol) (prop string))
@@ -303,17 +384,22 @@ OBJECT, so it can be used as the slot's writer."
   (setf (get store (intern prop :keyword)) value))
 
 (defmethod (setf %ref) (value (store structure-object) key)
+  "Signal an error: neither a series nor another structure can be set, unless
+a more specific method is written for it."
   (declare (ignore value key))
   (error "~:[A structure~;A series~] can't be set through REF." (series-p store)))
 
 (defun plist-tail (plist &rest keys)
-  "The tail of PLIST that starts at the first of KEYS present in it, tried in order."
+  "The tail of PLIST that starts at the first of KEYS present in it, tried in
+order, or NIL if none is."
   (loop for key in keys
           thereis (loop for tail on plist by #'cddr
                         when (eq (car tail) key) return tail)))
 
 (defun plist-key (plist key)
-  "The tail of PLIST holding KEY, a symbol or string, found as reading finds it."
+  "The tail of PLIST that starts at KEY, or NIL: at the keyword of KEY's name
+if PLIST has it, or else at KEY itself if KEY is a symbol.  %REF reads in the
+same order, but also passes over a keyword whose value is NIL."
   (etypecase key
     (symbol (multiple-value-bind (keyword found) (find-keyword (symbol-name key))
               (if found (plist-tail plist keyword key) (plist-tail plist key))))
@@ -321,7 +407,8 @@ OBJECT, so it can be used as the slot's writer."
               (and found (plist-tail plist keyword))))))
 
 (defun alist-key (alist key)
-  "The pair in ALIST holding KEY, a symbol or string, found as reading finds it."
+  "The pair in ALIST whose key is KEY, or for a string the symbol of that name
+in *PACKAGE*; NIL if there is none.  %REF finds the same pair."
   (etypecase key
     (symbol (assoc key alist))
     (string (multiple-value-bind (symbol found) (find-name key)
@@ -331,7 +418,8 @@ OBJECT, so it can be used as the slot's writer."
   "Set KEY to VALUE in LIST, a p-list or a-list, and answer the list: LIST
 itself when KEY was present, or a new list with KEY added at the front.  A
 missing key given as a string becomes a keyword in a p-list and a symbol in
-*PACKAGE* in an a-list."
+*PACKAGE* in an a-list.  Signals an error if KEY is missing and ADD is false,
+and if LIST is neither a p-list nor an a-list."
   (cond ((property-list-p list)
          (let ((tail (plist-key list key)))
            (cond (tail (setf (cadr tail) value) list)
@@ -347,20 +435,29 @@ missing key given as a string becomes a keyword in a p-list and a symbol in
 
 (defgeneric %put (store key value)
   (:documentation "Set KEY in STORE to VALUE; answer STORE, or the new container
-that replaces it.")
+that replaces it, which SETF of REF then stores where STORE was.")
   (:method (store key value)
+    "Change STORE in place with (SETF %REF), and answer it."
     (setf (%ref store key) value)
     store)
   (:method ((store symbol) key value)
+    "Signal an error if STORE is one of the keywords that %REF answers when there
+is nothing to read; otherwise go on to the next method."
     (declare (ignore value))
     (when (member store '(:not-found :not-bound :not-series-object :not-series-element
                               :not-series-elements :not-series-choice))
       (error "Nothing holds ~S: the reference before it answered ~S." key store))
     (call-next-method))
-  (:method ((store list) (key symbol) value) (put-list store key value))
-  (:method ((store list) (key string) value) (put-list store key value)))
+  (:method ((store list) (key symbol) value)
+    "Set KEY with PUT-LIST, which adds it if it is missing."
+    (put-list store key value))
+  (:method ((store list) (key string) value)
+    "Set KEY with PUT-LIST, which adds it if it is missing."
+    (put-list store key value)))
 
 (defun missing-key (list key)
+  "Signal the error for setting KEY, which LIST doesn't have, where no new list
+can be stored."
   (error "~S is not in ~S; only SETF of REF can add it, because adding makes a new list."
          key list))
 
@@ -375,10 +472,14 @@ that replaces it.")
   (missing-key store key))
 
 (defmethod (setf %ref) (value (store list) (key symbol))
+  "Set the value of KEY in STORE, a p-list or a-list, in place.  Signals an
+error if KEY is missing, or if STORE is any other list."
   (put-list store key value nil)
   value)
 
 (defmethod (setf %ref) (value (store list) (key string))
+  "Set the value of KEY in STORE, a p-list or a-list, in place.  Signals an
+error if KEY is missing, or if STORE is any other list."
   (put-list store key value nil)
   value)
 
@@ -391,11 +492,13 @@ that replaces it.")
     logical-pathname-translations macro-function ninth nth readtable-case rest
     row-major-aref sbit schar second seventh sixth slot-value subseq svref
     symbol-function symbol-plist symbol-value tenth third the)
-  "Operators of the COMMON-LISP package that name places.")
+  "Operators of the COMMON-LISP package whose forms PLACE-FORM-P takes for
+places.  APPLY and VALUES forms, which SETF also takes, aren't included.")
 
 (defun place-form-p (form env)
-  "True if FORM can be stored into: a variable, or a call to a standard
-accessor or to any operator outside the COMMON-LISP package."
+  "True if FORM, macroexpanded in ENV, is taken for a place: a variable that
+isn't a constant, or a call to one of +STANDARD-PLACES+ or to any operator
+whose home package isn't COMMON-LISP."
   (let ((form (macroexpand form env)))
     (typecase form
       (symbol (and form (not (constantp form env))))
@@ -405,6 +508,10 @@ accessor or to any operator outside the COMMON-LISP package."
       (t nil))))
 
 (define-setf-expander ref (store &rest keys &environment env)
+  "Set the place that REF reads in STORE under KEYS, and answer the new value.
+A key missing from a p-list or a-list is added at the front, and a missing
+list on the way down becomes a p-list; the longer list is stored back into
+what held it.  If that is STORE itself, STORE has to be a place."
   (when (null keys)
     (error "SETF of REF needs a key after the place."))
   (let ((parent (if (cdr keys) `(ref ,store ,@(butlast keys)) store))
