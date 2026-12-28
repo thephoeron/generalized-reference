@@ -27,7 +27,7 @@ objects end up inside each other.
 | [Usage Guide](usage.md) | How a reference is followed, how keys are named, what a missing key answers, paths kept as data, and support for your own types |
 | [Containers](containers.md) | What each kind of container takes as a key, and what it answers |
 | [Setting Places](setting-places.md) | `setf` with `ref` and `$`: what changes in place, what grows, and what can't be set |
-| [API Reference](api-reference.md) | An entry for each of the four exported names, with tested examples |
+| [API Reference](api-reference.md) | An entry for each of the seven exported names, with tested examples |
 
 ## Installing
 
@@ -38,8 +38,9 @@ GENERALIZED-REFERENCE is in [Quicklisp](https://www.quicklisp.org/beta/):
 ```
 
 Quicklisp's dist of 2026-12-26 ships version 1.2.0. This manual describes
-version 1.3.0, which adds string keys for symbols and packages and treats `nil`
-as the empty list. Until a Quicklisp dist has it, clone the
+version 1.4.0, which adds string keys for symbols and packages, treats `nil` as
+the empty list, and adds series lookups that the SERIES library can fuse. Until
+a Quicklisp dist has it, clone the
 [repository](https://github.com/thephoeron/generalized-reference) into
 `~/quicklisp/local-projects/`, and the same form loads your copy.
 
@@ -47,8 +48,9 @@ The library depends on closer-mop, alexandria and
 [series](https://quickdocs.org/series), which Quicklisp loads with it.
 
 The package is `generalized-reference`, with the nicknames `gen-ref`,
-`genref` and `gref`. It exports only `ref`, `$`, `%ref` and `series-p`, so a
-package can use it whole:
+`genref` and `gref`. It exports only `ref`, `$`, `%ref`, `series-p`,
+`series-ref`, `series-ref-all` and `series-ref-if`, so a package can use it
+whole:
 
 ```lisp
 (defpackage #:genref-user

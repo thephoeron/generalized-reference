@@ -4,14 +4,20 @@ All notable changes to generalized-reference are recorded here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.3.0] - 2026-12-28
+## [1.4.0] - 2026-12-28
 
 `ref` and `$` now take a string for a symbol's property and for a symbol in a
-package, and treat `NIL` as the empty list. No exported name, lambda list or
-class changes.
+package, and treat `NIL` as the empty list. Three new functions look things up
+in a series and can be fused by the SERIES library. No existing exported name,
+lambda list or class changes. There was no release 1.3.0.
 
 ### Added
 
+- `series-ref`, `series-ref-all` and `series-ref-if` look up an index, a list
+  or vector of indices, and a predicate in a series. They answer as `ref` does,
+  but SERIES can fuse them into the expression around them, which it can't do
+  with `ref`. On ABCL they aren't fused, because its compiler breaks the part
+  of SERIES that they need.
 - A package takes a string: `($ (find-package :cl) "CAR" :function)`. It finds
   any symbol accessible in the package, internal and inherited ones included,
   by its exact name, answers `:NOT-FOUND` for a name the package doesn't have,
@@ -38,6 +44,8 @@ class changes.
   where it is accessible. Its `:package` and `:package-name` now answer `NIL`,
   and its other parts answer as usual. Its parts can't be set, and the error
   says why.
+- Looking up an index, or a list or vector of indices, in an endless series
+  never returned. It now ends by the largest index.
 - The README said that association lists don't support lookup by keyword. A
   keyword finds a pair stored under that keyword.
 - The docstrings were checked against the code. Those of `ref`, `$` and `%ref`
@@ -60,6 +68,9 @@ These calls answer differently as a result:
 - `($ '(:a nil a 7) 'a)` answers `NIL`, not 7.
 - `($ package symbol)` no longer signals an error for a symbol with no home
   package.
+- `($ series index)` and `($ series indices)` answer for an endless series.
+- A package that uses this one and has its own symbol `series-ref`,
+  `series-ref-all` or `series-ref-if` has to shadow it.
 - A program that defined its own methods on `%ref` for a symbol or a package
   and a string, or for `null`, replaces the library's.
 

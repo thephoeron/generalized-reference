@@ -65,7 +65,12 @@ Support is included for the following types:
   starts at the first matching element
 - vectors by index
 - arrays by indices
-- series objects by selection, index, range, or function-key
+- series objects by selection, index, range, or function-key. SERIES can't
+  fuse a call to `ref`, but it can fuse `series-ref`, `series-ref-all` and
+  `series-ref-if`, which look up an index, a list or vector of indices, and a
+  predicate: see [Lookups That Fuse][]
+
+[Lookups That Fuse]: https://thephoeron.github.io/generalized-reference/containers.html#lookups-that-fuse
 
 Pathname components, structs by slot key and proper lists by index are not
 supported yet.
@@ -278,12 +283,12 @@ changes Lisp code, a system definition or the CI itself, on Ubuntu 24.04
 
 | Implementation | Version | Result |
 |----------------|---------|--------|
-| SBCL | 2.6.11 (sbcl.org binary release) | passes: 64 tests, 5627 trials |
-| Clozure CL | 1.14 (binary release) | passes: 64 tests, 5627 trials |
-| ECL | 21.2.1 (Ubuntu's package; ECL publishes no Linux binaries) | passes: 64 tests, 5627 trials |
-| ABCL | 1.9.2 (abcl.org binary release, on OpenJDK 17.0.21.1) | passes: 64 tests, 5627 trials |
-| CLISP | 2.49.93+ (Ubuntu's package 1:2.49.20210628.gitde01f0f-3.1build3) | passes: 64 tests, 5627 trials |
-| CMUCL | 21f (common-lisp.net binary release) | passes: 64 tests, 5627 trials |
+| SBCL | 2.6.11 (sbcl.org binary release) | passes: 69 tests, 6079 trials |
+| Clozure CL | 1.14 (binary release) | passes: 69 tests, 6079 trials |
+| ECL | 21.2.1 (Ubuntu's package; ECL publishes no Linux binaries) | passes: 69 tests, 6079 trials |
+| ABCL | 1.9.2 (abcl.org binary release, on OpenJDK 17.0.21.1) | passes: 69 tests, 6079 trials |
+| CLISP | 2.49.93+ (Ubuntu's package 1:2.49.20210628.gitde01f0f-3.1build3) | passes: 69 tests, 6079 trials |
+| CMUCL | 21f (common-lisp.net binary release) | passes: 69 tests, 6079 trials |
 
 Clasp is not in CI for now: the dependency series does not compile on the
 Clasp 3.0.1 nightly ([#10][]).
@@ -293,8 +298,10 @@ Clasp 3.0.1 nightly ([#10][]).
 Only SBCL's result decides whether a CI run passes; each of the others shows
 its own pass or fail. GCL is not tested, because Quicklisp does not support it.
 
-Locally, 1.3.0 passes all tests on SBCL 2.6.11, ECL 21.2.1, CLISP 2.49.93+ and
-ABCL 1.9.0 (x86-64 Linux).
+Locally, 1.4.0 passes all tests on SBCL 2.6.11, ECL 21.2.1, CLISP 2.49.93+ and
+ABCL 1.9.2 (x86-64 Linux). It has not been run on LispWorks. On ABCL,
+`series-ref`, `series-ref-all` and `series-ref-if` give the same answers but
+aren't fused, because its compiler breaks the part of SERIES that they need.
 
 Release 1.0.3 was also reported to build on macOS with LispWorks 8.0.1,
 Allegro CL 10.1, Clozure CL 1.12.1, GNU CLISP 2.49.92 and ABCL 1.9.0, and not to
@@ -303,10 +310,11 @@ build on CLASP CL 1.0.0; these have not been rechecked since.
 ## About this release
 
 Releases 1.0.4 (bug fixes, the cl-falsify test suite and CI), 1.1.0 (SETF
-of `ref` and `$`), 1.2.0 (fewer dependencies, more Lisps in CI) and 1.3.0
-(string keys for symbols and packages, and the user manual) were written by
-Claude (Anthropic's AI model), orchestrated by "the Phoeron" Colin J.E.
-Lupton, who maintains the library. See [CHANGELOG.md](./CHANGELOG.md).
+of `ref` and `$`), 1.2.0 (fewer dependencies, more Lisps in CI) and 1.4.0
+(string keys for symbols and packages, series lookups that SERIES can fuse, and
+the user manual) were written by Claude (Anthropic's AI model), orchestrated by
+"the Phoeron" Colin J.E. Lupton, who maintains the library. See
+[CHANGELOG.md](./CHANGELOG.md).
 
 ## License
 

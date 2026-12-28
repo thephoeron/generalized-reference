@@ -363,23 +363,67 @@ another series, made of the elements the key chooses:
 
 - **The answer is always a series,** even for one index. Collect it to get at
   the elements.
-- **Give indices in increasing order.** An index that comes after a larger
-  one is passed over, so `'(2 0)` chooses only the third element. An index
-  past the end chooses nothing.
+- **Give indices in increasing order.** An index that is negative, or isn't
+  larger than the one before it, ends the lookup, so `'(2 0 3)` chooses only
+  the third element. An index past the end chooses nothing.
 - **A predicate is a function object,** such as `#'evenp`, not the symbol
   `evenp`.
+- **An endless series is fine** with an integer, or a list or vector of
+  them: the lookup ends by the largest index. With a function or a series of
+  integers it goes on for as long as the series does.
 
 ```lisp
-(ref *letters* '(2 0))
+(ref *letters* '(2 0 3))
 ;; => #Z(C)
 (series:collect (ref *letters* 1))
 ;; => (B)
+(series:collect (ref (series:scan-range :from 10) '(0 5)))
+;; => (10 15)
 ```
 
-SERIES warns about the last form when it is compiled, because it can't tell
-that `ref` returns a series. The result is right all the same. It also means
-that a series passed through `ref` isn't merged into one loop with the
-series expression around it, as SERIES does with its own functions.
+### Lookups That Fuse
+
+SERIES fuses a series expression: it turns a chain of its functions into a
+single loop, which makes no series in between. It decides that when it
+expands the code, from the functions it recognizes, and `ref` isn't one of
+them, because `ref` finds out what its container is only when it runs. **A
+series passed through `ref` is never fused** with the expression around it.
+The answer is right all the same, but SERIES warns when it compiles the
+form, and the lookup takes more time and memory.
+
+Three functions do the same lookups and can be fused:
+
+| Function | Same answer as |
+|---|---|
+| [`series-ref`](api-reference.md#entry-series-ref) | `ref` with an integer |
+| [`series-ref-all`](api-reference.md#entry-series-ref-all) | `ref` with a list or vector of integers |
+| [`series-ref-if`](api-reference.md#entry-series-ref-if) | `ref` with a function |
+
+```lisp
+(series:collect (series-ref (series:scan-range :from 10) 5))
+;; => (15)
+(series:collect-sum
+ (series-ref-if (series:scan-range :from 1 :upto 1000) #'evenp))
+;; => 250500
+```
+
+- **A series held in a variable** is fused only if the variable is bound with
+  SERIES's own `let`, which its package doesn't export. The standard `let`
+  gives the same answer, unfused.
+- **There is none for a series of integers.** Use `ref`, or `series-ref-all`
+  with a list.
+- **Called through `funcall` or `apply`,** they answer the same, unfused.
+- **On ABCL they aren't fused.** Its compiler breaks the part of SERIES that
+  they need, in 1.9.0 and 1.9.2 at least, so there they are ordinary
+  functions with the same answers.
+
+```lisp
+(series::let ((numbers (series:scan-range :from 0 :upto 9)))
+  (series:collect (series-ref-all numbers '(2 3 5 7))))
+;; => (2 3 5 7)
+```
+
+### Telling a Series Apart
 
 `series-p` tells a series from any other object:
 
