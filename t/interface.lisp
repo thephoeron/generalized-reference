@@ -26,6 +26,7 @@
             (4 (values (make-instance 'specimen :hidden inner :shown decoy) (cons 'hidden path))))))))
 
 (defun nested-data ()
+  "Lists of nested data, the path of keys to its leaf, and the leaf."
   (make-generator (lambda (prng)
                     (let ((leaf (list :leaf (prng-below prng 1000000))))
                       (multiple-value-bind (data path) (nest prng (1+ (prng-below prng 6)) leaf)

@@ -68,7 +68,9 @@ from a missing key."
                       (loop for k in (draw keys prng) collect (cons k (draw vals prng))))
                     "association lists")))
 
-(defun plist-keys (plist) (loop for k in plist by #'cddr collect k))
+(defun plist-keys (plist)
+  "The keys of PLIST, in order."
+  (loop for k in plist by #'cddr collect k))
 
 (defun junk ()
   "Elements of plain lists: integers, strings, characters, symbols, conses,
@@ -111,35 +113,62 @@ name is STRING-EQUAL to it."
 
 ;;; Fixtures for packages and objects.
 
-(defvar generalized-reference-fixture:bound-only 42)
-(defun generalized-reference-fixture:fbound-only (x) x)
-(defvar generalized-reference-fixture:both :both-value)
-(defun generalized-reference-fixture:both () :both-function)
+(defvar generalized-reference-fixture:bound-only 42
+  "A symbol with a value and no function.")
+(defun generalized-reference-fixture:fbound-only (x)
+  "X: a symbol with a function and no value."
+  x)
+(defvar generalized-reference-fixture:both :both-value
+  "A symbol with a value, a function and two properties.")
+(defun generalized-reference-fixture:both ()
+  ":BOTH-FUNCTION, told from the value of the same symbol."
+  :both-function)
 (setf (get 'generalized-reference-fixture:both :colour) :red
       (get 'generalized-reference-fixture:both :size) 3)
 
-(defgeneric pair (a b))
-(defmethod pair (a b) (list a b))
-(defun plain (x) (declare (ignore x)) :plain-function-called)
+(defgeneric pair (a b)
+  (:documentation "A generic function of two arguments with the name of a slot of SPECIMEN: REF
+must not call it."))
+(defmethod pair (a b)
+  "A list of A and B."
+  (list a b))
+(defun plain (x)
+  "An ordinary function with the name of a slot of SPECIMEN: REF must not call
+it."
+  (declare (ignore x))
+  :plain-function-called)
 
 (defclass specimen ()
-  ((shown :initarg :shown :reader shown)
-   (hidden :initarg :hidden)
-   (quiet :initarg :quiet :reader quiet)
-   (plain :initarg :plain)
-   (pair :initarg :pair)
-   (boxed :initarg :boxed)
-   (generalized-reference-fixture:secret :initarg :secret)
-   (empty)))
+  ((shown :initarg :shown :reader shown
+          :documentation "A slot whose reader marks what passes through it.")
+   (hidden :initarg :hidden
+           :documentation "A slot with no reader.")
+   (quiet :initarg :quiet :reader quiet
+          :documentation "A slot whose reader answers NIL.")
+   (plain :initarg :plain
+          :documentation "A slot named like an ordinary function.")
+   (pair :initarg :pair
+         :documentation "A slot named like a generic function of two arguments.")
+   (boxed :initarg :boxed
+          :documentation "A slot named like a macro.")
+   (generalized-reference-fixture:secret :initarg :secret
+                                         :documentation "A slot named in another package.")
+   (empty :documentation "A slot that is never bound."))
+  (:documentation "An object with one slot for each way that REF can read a slot."))
 
 (defmethod shown :around ((s specimen))
+  "The slot's value in a list marked :THROUGH-READER."
   (list :through-reader (call-next-method)))
 
 (defmethod quiet :around ((s specimen))
-  ;; A reader that answers NIL: REF then falls back to SLOT-VALUE, as in 1.0.3.
+  "NIL, whatever the slot holds: REF then falls back to SLOT-VALUE, as in 1.0.3."
   (call-next-method)
   nil)
 
-(defstruct (plain-struct) (x 0))
+(defstruct (plain-struct)
+  "A structure that isn't a series."
+  (x 0))
 
-(defmacro boxed (x) x)
+(defmacro boxed (x)
+  "X: a macro with the name of a slot of SPECIMEN, which REF must not call."
+  x)

@@ -8,6 +8,7 @@
 ;;; CLOS instances by slot name.
 
 (defun specimens ()
+  "SPECIMEN objects with drawn values in every slot but EMPTY."
   (let ((vals (values-gen)))
     (make-generator (lambda (prng)
                       (make-instance 'specimen :shown (draw vals prng) :hidden (draw vals prng)
@@ -64,6 +65,7 @@
 ;;; Packages, through pseudosymbols.
 
 (defun cl-symbols ()
+  "The external symbols of the COMMON-LISP package."
   (let ((all '()))
     (do-external-symbols (s :common-lisp) (push s all))
     (one-of (sort all #'string< :key #'symbol-name))))

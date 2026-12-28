@@ -18,12 +18,18 @@
 ;;; Fixtures.
 
 (defclass writable ()
-  ((kept :initarg :kept :accessor kept)
-   (bare :initarg :bare)
-   (plain :initarg :plain)
-   (scribble :initarg :scribble)))
+  ((kept :initarg :kept :accessor kept
+         :documentation "A slot whose writer marks what passes through it.")
+   (bare :initarg :bare
+         :documentation "A slot with no writer.")
+   (plain :initarg :plain
+          :documentation "A slot named like an ordinary function.")
+   (scribble :initarg :scribble
+             :documentation "A slot whose name has a SETF function that isn't generic."))
+  (:documentation "An object with one slot for each way that SETF of REF can set a slot."))
 
 (defmethod (setf kept) :around (value (w writable))
+  "Store VALUE in a list marked :THROUGH-WRITER."
   (call-next-method (list :through-writer value) w))
 
 (defun (setf scribble) (value object)
@@ -33,9 +39,11 @@ REF must not call it."
   (error "(SETF SCRIBBLE) was called"))
 
 (defun fresh-writable ()
+  "A new WRITABLE with 0 in every slot."
   (make-instance 'writable :kept 0 :bare 0 :plain 0 :scribble 0))
 
 (defun plist-place-keys (plist)
+  "The keys of PLIST, in order."
   (loop for k in plist by #'cddr collect k))
 
 ;;; Existing keys: changed in place.

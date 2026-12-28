@@ -12,8 +12,10 @@
 (push (uiop:getcwd) asdf:*central-registry*)
 (ql:quickload "generalized-reference/test" :silent t)
 (in-package :generalized-reference)
-(defparameter *source* (asdf:system-relative-pathname "generalized-reference" "generalized-reference.lisp"))
+(defparameter *source* (asdf:system-relative-pathname "generalized-reference" "generalized-reference.lisp")
+  "The library's source file, loaded again after each break.")
 (defun restore ()
+  "Load the library's source again, and take out the names a break interned."
   (handler-bind ((warning #'muffle-warning)) (load *source*))
   ;; A break that interns leaves hostile names behind in this image: take them out.
   (dolist (p (list :keyword :generalized-reference-test :generalized-reference))
@@ -173,8 +175,12 @@
      (setf-symbol-property-by-string))
     ("package symbol by string ignores case"
      (defmethod %ref ((pkg package) (name string)) (%ref pkg (make-symbol (string-upcase name))))
-     (package-symbol-by-string))))
+     (package-symbol-by-string)))
+  "Each break: its name, the form that makes it, and the tests that should
+catch it.")
 (defun verdicts (tests &optional (seed 20261215))
+  "Run TESTS, named by symbols of any package, from SEED: a list of each
+test's name and verdict."
   (let ((report (cl-falsify:run (mapcar (lambda (n) (find-symbol (symbol-name n) :generalized-reference-test)) tests)
                                 :seed seed :print nil)))
     (mapcar (lambda (r) (list (cl-falsify:result-name r) (cl-falsify:result-verdict r)))

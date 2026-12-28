@@ -8,6 +8,8 @@
 ;;; Hash tables.
 
 (defun hash-keys ()
+  "Keys for hash tables, drawn from a small set so that some probes hit:
+integers below 20, strings K0 to K19 and the keywords of +KEYS+."
   (make-generator (lambda (prng)
                     (case (prng-below prng 3)
                       (0 (prng-below prng 20))
