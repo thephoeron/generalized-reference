@@ -265,6 +265,16 @@ REF must not call it."
     (expect-equal '(:a 1) list)
     (expect-signals error (macroexpand '(setf (ref x) 1)) :description "a key is required")))
 
+(deftest setf-on-nil-itself
+    (:suite setf-places :claim "%REF's own SETF on NIL signals an error, as on any list without the key, and leaves NIL's property list alone; before 1.3.0 a symbol key was written there")
+  (let ((before (copy-list (symbol-plist nil))))
+    (unwind-protect
+         (progn
+           (expect-signals error (setf (%ref nil :%gr-on-nil) 1))
+           (expect-signals error (setf (%ref nil "%GR-ON-NIL") 1))
+           (expect-equal before (symbol-plist nil)))
+      (remprop nil :%gr-on-nil))))
+
 ;;; Packages: through pseudosymbols to the real symbol.
 
 (deftest setf-through-pseudosymbol

@@ -95,6 +95,18 @@
   (expect-equal nil (ref '(1 2 3) "Y"))
   (expect-equal '(#\b 3) (ref '(1 #\b 3) "B")))
 
+(deftest nil-is-the-empty-list
+    (:suite lists :claim "NIL as a container answers NIL for any symbol or string, whatever NIL's own property list holds; before 1.3.0 a symbol read that property list")
+  (unwind-protect
+       (progn
+         (setf (get nil :%gr-on-nil) :stray)
+         (expect-equal nil (ref nil :%gr-on-nil))
+         (expect-equal nil (ref nil '%gr-on-nil))
+         (expect-equal nil (ref nil "%GR-ON-NIL"))
+         (expect-equal nil (ref (list :alpha 1) :beta :%gr-on-nil)
+                       :description "below a missing plist key"))
+    (remprop nil :%gr-on-nil)))
+
 (deftest improper-list-signals (:suite lists :claim "A dotted list, neither plist nor alist, signals an ERROR, as in 1.0.3")
   (expect-signals error (ref (list* 'x 'y 'z) 'q))
   (expect-signals error (ref (list* 1 2 3) "Q")))

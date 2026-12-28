@@ -151,7 +151,20 @@
      (setf-containers))
     ("SETF through a pseudosymbol whose symbol is gone interns it again"
      (defun store-symbol (psym) (intern (pseudosymbol-name psym) (pseudosymbol-package-name psym)))
-     (setf-pseudosymbol-of-a-gone-symbol))))
+     (setf-pseudosymbol-of-a-gone-symbol))
+    ("NIL and a symbol read NIL's property list (1.2.0)"
+     (defmethod %ref ((store null) (key symbol)) (get store key))
+     (nil-is-the-empty-list))
+    ("NIL and a string read NIL's property list"
+     (defmethod %ref ((store null) (key string)) (get store (find-keyword key)))
+     (nil-is-the-empty-list))
+    ("SETF of NIL and a symbol writes NIL's property list (1.2.0)"
+     (defmethod (setf %ref) (value (store null) (key symbol)) (setf (get store key) value))
+     (setf-on-nil-itself))
+    ("SETF of NIL and a string writes NIL's property list"
+     (defmethod (setf %ref) (value (store null) (key string))
+       (setf (get store (intern key :keyword)) value))
+     (setf-on-nil-itself))))
 (defun verdicts (tests &optional (seed 20261215))
   (let ((report (cl-falsify:run (mapcar (lambda (n) (find-symbol (symbol-name n) :generalized-reference-test)) tests)
                                 :seed seed :print nil)))

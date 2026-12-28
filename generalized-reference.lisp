@@ -141,6 +141,17 @@ method applicable to OBJECT, as a slot reader is."
 (defmethod %ref ((store hash-table) (hash-key t))
   (gethash hash-key store :not-found))
 
+;; NIL as a container is the empty list, not the symbol: without these, the
+;; methods on SYMBOL would take it, and answer from NIL's own property list.
+
+(defmethod %ref ((store null) (key symbol))
+  "NIL, because the empty list has no keys."
+  nil)
+
+(defmethod %ref ((store null) (key string))
+  "NIL, because the empty list has no keys."
+  nil)
+
 (defmethod %ref ((store list) (key symbol))
   (cond ((property-list-p store)
          (or (multiple-value-bind (keyword found) (find-keyword (symbol-name key))
@@ -338,6 +349,16 @@ that replaces it.")
 (defun missing-key (list key)
   (error "~S is not in ~S; only SETF of REF can add it, because adding makes a new list."
          key list))
+
+(defmethod (setf %ref) (value (store null) (key symbol))
+  "Signal an error, because adding KEY would make a new list."
+  (declare (ignore value))
+  (missing-key store key))
+
+(defmethod (setf %ref) (value (store null) (key string))
+  "Signal an error, because adding KEY would make a new list."
+  (declare (ignore value))
+  (missing-key store key))
 
 (defmethod (setf %ref) (value (store list) (key symbol))
   (put-list store key value nil)
