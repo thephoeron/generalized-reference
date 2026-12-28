@@ -16,10 +16,14 @@
   (:export #:ref
            #:$
            #:%ref
-           #:series-p)
+           #:series-p
+           #:series-ref
+           #:series-ref-all
+           #:series-ref-if)
   (:documentation "Read and set places in nested data by any sequence of keys: REF and its
-shorthand $, both SETF-able; %REF, to specialize for your own types; and
-SERIES-P."))
+shorthand $, both SETF-able; %REF, to specialize for your own types; SERIES-P;
+and SERIES-REF, SERIES-REF-ALL and SERIES-REF-IF, the lookups in a series that
+the SERIES library can fuse."))
 
 (in-package :generalized-reference)
 
@@ -28,6 +32,43 @@ SERIES-P."))
   (typecase obj
     (series t)
     (otherwise nil)))
+
+;;; Lookups that SERIES can fuse.  SERIES merges a chain of calls into one loop
+;;; when it expands them, so it has to know then that a function takes and
+;;; answers a series; REF only finds out when it runs.  These functions, which
+;;; REF calls for a series, are defined with SERIES's own DEFUN, and the
+;;; declaration OPTIMIZABLE-SERIES-FUNCTION records it.  OFF-LINE-PORT says that
+;;; elements are read from the input without one being answered for each.
+;;;
+;;; ABCL (1.9.0 and 1.9.2) miscompiles a part of SERIES that this needs, a
+;;; MULTIPLE-VALUE-CALL in SERIES::DESTARRIFY-1, and stops with an error.  Without
+;;; the declaration they are ordinary functions: the same answers, unfused.
+
+(series::defun series-ref (series index)
+  "A series of the one element of SERIES at INDEX, or an empty series if there
+is none.  It ends there, so SERIES may be endless.  REF gives the same answer,
+but the SERIES library can fuse calls to this function, except on ABCL."
+  #-abcl (declare (optimizable-series-function) (type (series t) series) (off-line-port series))
+  (subseries series index (1+ index)))
+
+(series::defun series-ref-all (series indices)
+  "A series of the elements of SERIES at INDICES, a list or vector of integers
+in increasing order.  An index past the end chooses nothing, and neither do an
+index that is negative or isn't larger than the one before it and all those
+after it.  It ends by the largest index, so SERIES may be endless.  REF gives
+the same answer, but the SERIES library can fuse calls to this function,
+except on ABCL."
+  #-abcl (declare (optimizable-series-function) (type (series t) series) (off-line-port series 0))
+  (choose (mask (scan 'list (coerce indices 'list)))
+          (subseries series 0 (1+ (reduce #'max indices :initial-value -1)))))
+
+(series::defun series-ref-if (series predicate)
+  "A series of the elements of SERIES for which the function PREDICATE is true,
+in order.  It ends where SERIES does, so on an endless series it never ends.
+REF gives the same answer, but the SERIES library can fuse calls to this
+function, except on ABCL."
+  #-abcl (declare (optimizable-series-function) (type (series t) series) (off-line-port series))
+  (choose-if predicate series))
 
 ;;; Name lookups that never intern.  A symbol that doesn't exist yet can't
 ;;; be a key of existing data, so FIND-SYMBOL gives the same answers as
@@ -245,7 +286,8 @@ of that name, ignoring case.  NIL if KEY is missing.  Interns nothing."
 
 (defmethod %ref ((store structure-object) (selection structure-object))
   "If STORE is a series, a series of its elements at the indices in SELECTION,
-a series of increasing integers; otherwise :NOT-SERIES-OBJECT."
+a series of increasing integers; otherwise :NOT-SERIES-OBJECT.  Ends only where
+STORE does."
   (if (series-p store)
       (choose (mask selection) store)
       :not-series-object))
@@ -287,6 +329,9 @@ A missing key answers NIL in a list or a symbol, and :NOT-FOUND in a hash
 table or a package; an unbound slot answers :NOT-BOUND.  A series answers a
 series of the elements found.  A name that isn't a slot, and a key that no
 method of %REF takes, signal an error, as an index out of range normally does.
+
+The SERIES library can't fuse a call to REF, because it can't tell that one
+answers a series; it can fuse SERIES-REF, SERIES-REF-ALL and SERIES-REF-IF.
 
 SETF of REF changes the place that the same references read."
   (reduce #'%ref references))
