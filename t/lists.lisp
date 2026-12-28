@@ -50,6 +50,21 @@
   (with-factors ((plist (plists +symbols+ :min 1)) (key (one-of (plist-keys plist))))
     (expect-equal (getf plist key) (ref plist key))))
 
+(deftest plist-with-keyword-and-symbol
+    (:suite lists :trials 150 :evidence (:max-failure-rate 1/50)
+     :claim "In a plist holding a keyword and another symbol of the same name, the symbol reads the keyword's value, NIL included; before 1.4.0 a NIL there gave way to the symbol's own value")
+  (with-factors ((plist (plists +keys+)) (value (values-gen)) (probe (one-of +symbols+)))
+    (let ((keyword (find (symbol-name probe) +keys+ :key #'symbol-name :test #'string=)))
+      (expect-equal (if (member keyword (plist-keys plist)) (getf plist keyword) value)
+                    (ref (append plist (list probe value)) probe)))))
+
+(deftest plist-keyword-holding-nil (:suite lists :claim "A keyword whose value is NIL answers NIL, by symbol as by keyword and by name")
+  (let ((plist (list :a nil 'a 7)))
+    (expect-equal nil (ref plist 'a))
+    (expect-equal nil (ref plist :a))
+    (expect-equal nil (ref plist "A"))
+    (expect-equal 7 (ref (cddr plist) 'a) :description "with no keyword, the symbol itself")))
+
 ;;; Association lists.
 
 (deftest alist-by-symbol-and-name
@@ -94,6 +109,18 @@
   (expect-equal '("y") (ref '("x" "y") "Y"))
   (expect-equal nil (ref '(1 2 3) "Y"))
   (expect-equal '(#\b 3) (ref '(1 #\b 3) "B")))
+
+(deftest nil-is-the-empty-list
+    (:suite lists :claim "NIL as a container answers NIL for any symbol or string, whatever NIL's own property list holds; before 1.4.0 a symbol read that property list")
+  (unwind-protect
+       (progn
+         (setf (get nil :%gr-on-nil) :stray)
+         (expect-equal nil (ref nil :%gr-on-nil))
+         (expect-equal nil (ref nil '%gr-on-nil))
+         (expect-equal nil (ref nil "%GR-ON-NIL"))
+         (expect-equal nil (ref (list :alpha 1) :beta :%gr-on-nil)
+                       :description "below a missing plist key"))
+    (remprop nil :%gr-on-nil)))
 
 (deftest improper-list-signals (:suite lists :claim "A dotted list, neither plist nor alist, signals an ERROR, as in 1.0.3")
   (expect-signals error (ref (list* 'x 'y 'z) 'q))

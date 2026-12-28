@@ -26,6 +26,7 @@
             (4 (values (make-instance 'specimen :hidden inner :shown decoy) (cons 'hidden path))))))))
 
 (defun nested-data ()
+  "Lists of nested data, the path of keys to its leaf, and the leaf."
   (make-generator (lambda (prng)
                     (let ((leaf (list :leaf (prng-below prng 1000000))))
                       (multiple-value-bind (data path) (nest prng (1+ (prng-below prng 6)) leaf)
@@ -84,8 +85,5 @@ with a decoy beside it."
     (let* ((key-symbol (if (eq container :object) 'hidden 'gamma))
            (store (container-holding container key-symbol value))
            (key (if (eq key-form :symbol) key-symbol (symbol-name key-symbol))))
-      (if (and (eq container :symbol-plist) (eq key-form :string))
-          ;; No method takes a symbol and a string: the README promises none.
-          (expect-signals error (ref store key))
-          (let ((*package* (find-package :generalized-reference-test)))
-            (expect-equal value (ref store key)))))))
+      (let ((*package* (find-package :generalized-reference-test)))
+        (expect-equal value (ref store key))))))

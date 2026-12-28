@@ -18,12 +18,18 @@
 ;;; Fixtures.
 
 (defclass writable ()
-  ((kept :initarg :kept :accessor kept)
-   (bare :initarg :bare)
-   (plain :initarg :plain)
-   (scribble :initarg :scribble)))
+  ((kept :initarg :kept :accessor kept
+         :documentation "A slot whose writer marks what passes through it.")
+   (bare :initarg :bare
+         :documentation "A slot with no writer.")
+   (plain :initarg :plain
+          :documentation "A slot named like an ordinary function.")
+   (scribble :initarg :scribble
+             :documentation "A slot whose name has a SETF function that isn't generic."))
+  (:documentation "An object with one slot for each way that SETF of REF can set a slot."))
 
 (defmethod (setf kept) :around (value (w writable))
+  "Store VALUE in a list marked :THROUGH-WRITER."
   (call-next-method (list :through-writer value) w))
 
 (defun (setf scribble) (value object)
@@ -33,9 +39,11 @@ REF must not call it."
   (error "(SETF SCRIBBLE) was called"))
 
 (defun fresh-writable ()
+  "A new WRITABLE with 0 in every slot."
   (make-instance 'writable :kept 0 :bare 0 :plain 0 :scribble 0))
 
 (defun plist-place-keys (plist)
+  "The keys of PLIST, in order."
   (loop for k in plist by #'cddr collect k))
 
 ;;; Existing keys: changed in place.
@@ -57,6 +65,13 @@ REF must not call it."
       (expect-equal value (getf place key))
       (dolist (other (remove key (plist-keys before)))
         (expect-equal (getf before other) (getf place other))))))
+
+(deftest setf-plist-key-to-nil
+    (:suite setf-places :claim "REF answers NIL after NIL is set, in a plist holding a keyword and another symbol of the same name; before 1.4.0 it answered the symbol's own value")
+  (let ((place (list :a 5 'a 7)))
+    (setf ($ place 'a) nil)
+    (expect-equal (list :a nil 'a 7) place :description "the keyword's value is set")
+    (expect-equal nil ($ place 'a))))
 
 (deftest setf-existing-alist-key
     (:suite setf-places :trials 150 :evidence (:max-failure-rate 1/50)
@@ -89,6 +104,24 @@ REF must not call it."
       (expect-equal value (get symbol :colour) :description "under the keyword of the name")
       (expect-equal (list value value value value)
                     (list ($ hash "key") ($ vector i) ($ array (list i j)) ($ symbol 'colour))))))
+
+(deftest setf-symbol-property-by-string
+    (:suite setf-places :trials 150 :evidence (:max-failure-rate 1/50)
+     :claim "A symbol's property is set by string under the keyword of that name, which is made if it doesn't exist, and nothing is made in *PACKAGE*")
+  (with-factors ((name (hostile-names)) (value (values-gen)))
+    (let ((symbol (make-symbol "SPECIMEN"))
+          (*package* (find-package :generalized-reference-test)))
+      (setf (symbol-plist symbol) (list :alpha 0))
+      (unwind-protect
+           (progn
+             (expect-equal value (setf ($ symbol "ALPHA") value))
+             (expect-equal (list :alpha value) (symbol-plist symbol) :description "changed in place")
+             (setf ($ symbol name) value)
+             (expect-equal value (get symbol (find-symbol name :keyword)))
+             (expect-equal value ($ symbol name))
+             (expect-equal nil (find-symbol name) :description "nothing new in *PACKAGE*"))
+        (let ((keyword (find-symbol name :keyword)))
+          (when keyword (unintern keyword :keyword)))))))
 
 (deftest setf-object-slots
     (:suite setf-places :claim "A slot is set through its writer when a SETF generic function applies, else with SLOT-VALUE; a same-named function that isn't one is never called; a string names a slot from any package")
@@ -265,6 +298,16 @@ REF must not call it."
     (expect-equal '(:a 1) list)
     (expect-signals error (macroexpand '(setf (ref x) 1)) :description "a key is required")))
 
+(deftest setf-on-nil-itself
+    (:suite setf-places :claim "%REF's own SETF on NIL signals an error, as on any list without the key, and leaves NIL's property list alone; before 1.4.0 a symbol key was written there")
+  (let ((before (copy-list (symbol-plist nil))))
+    (unwind-protect
+         (progn
+           (expect-signals error (setf (%ref nil :%gr-on-nil) 1))
+           (expect-signals error (setf (%ref nil "%GR-ON-NIL") 1))
+           (expect-equal before (symbol-plist nil)))
+      (remprop nil :%gr-on-nil))))
+
 ;;; Packages: through pseudosymbols to the real symbol.
 
 (deftest setf-through-pseudosymbol
@@ -282,6 +325,13 @@ REF must not call it."
            (expect-equal :blue ($ pkg symbol :colour))
            (setf ($ pkg symbol "VALUE") 43)
            (expect-equal 43 (symbol-value symbol))
+           (setf ($ pkg "SETF-TARGET" :value) 44)
+           (expect-equal 44 (symbol-value symbol) :description "the symbol named by a string")
+           (setf ($ pkg "SETF-TARGET" "COLOUR") :green)
+           (expect-equal :green (get symbol :colour))
+           (expect-signals error (setf ($ pkg "SETF-TARGET") 1))
+           (expect-signals error (setf ($ pkg "%GR-NO-SUCH-SYMBOL" :value) 1))
+           (expect-equal nil (find-symbol "%GR-NO-SUCH-SYMBOL" pkg) :description "nothing interned")
            (expect-signals error (setf ($ pkg symbol :name) "OTHER"))
            (expect-signals error (setf ($ pkg symbol :package) pkg)))
       (makunbound symbol)

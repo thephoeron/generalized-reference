@@ -16,6 +16,7 @@
       (expect-equal nil (ref '(:alpha 1) (make-symbol name)))
       (expect-equal nil (ref (ref pkg 'generalized-reference-fixture:both) name))
       (expect-equal nil (ref 'generalized-reference-fixture:both (make-symbol name)))
+      (expect-equal nil (ref 'generalized-reference-fixture:both name))
       (expect-signals error (ref (make-instance 'specimen) name))
       (expect-equal nil (find-symbol name :keyword) :description "nothing new in KEYWORD")
       (expect-equal nil (find-symbol name) :description "nothing new in *PACKAGE*"))))
@@ -29,7 +30,8 @@
 
 (deftest missing-symbol-in-package
     (:suite hardening :trials 150 :evidence (:max-failure-rate 1/50)
-     :claim "A package and a symbol it doesn't have answer :NOT-FOUND, and intern nothing")
+     :claim "A package and a symbol or string it doesn't have answer :NOT-FOUND, and intern nothing")
   (with-factors ((name (hostile-names)))
     (expect-equal :not-found (ref (find-package :generalized-reference-fixture) (make-symbol name)))
+    (expect-equal :not-found (ref (find-package :generalized-reference-fixture) name))
     (expect-equal nil (find-symbol name :generalized-reference-fixture))))

@@ -4,6 +4,76 @@ All notable changes to generalized-reference are recorded here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-28
+
+`ref` and `$` now take a string for a symbol's property and for a symbol in a
+package, and treat `NIL` as the empty list. Three new functions look things up
+in a series and can be fused by the SERIES library. No existing exported name,
+lambda list or class changes. There was no release 1.3.0.
+
+### Added
+
+- `series-ref`, `series-ref-all` and `series-ref-if` look up an index, a list
+  or vector of indices, and a predicate in a series. They answer as `ref` does,
+  but SERIES can fuse them into the expression around them, which it can't do
+  with `ref`. On ABCL they aren't fused, because its compiler breaks the part
+  of SERIES that they need.
+- A package takes a string: `($ (find-package :cl) "CAR" :function)`. It finds
+  any symbol accessible in the package, internal and inherited ones included,
+  by its exact name, answers `:NOT-FOUND` for a name the package doesn't have,
+  and interns nothing. `(setf ($ package "NAME" :value) ...)` follows from it.
+- A user manual in `docs/`, with an API reference.
+- A docstring for every package, class, slot, function, macro, method and
+  variable that lacked one, in the library and its tests. Slot accessors are
+  documented by their slots.
+
+### Fixed
+
+- A string key on a symbol signalled an error, though the README promised
+  properties by name. It now reads and sets the property under the keyword of
+  that name; setting makes the keyword if it doesn't exist.
+- `NIL` as a container was taken for the symbol. `(setf (%ref nil :key) 1)`
+  wrote on `NIL`'s own property list, and references below a missing key, such
+  as `($ '(:a 1) :missing :key)`, then read it. It now signals an error, as it
+  does for any other list without the key. `(setf (ref ...))` was not affected.
+- In a property list holding both `:a` and `a`, reading by `a` passed over the
+  keyword when its value was `NIL`, but setting didn't, so a `NIL` set by `a`
+  read back as the other value. Reading now takes the keyword whenever the
+  list has it.
+- A symbol with no home package signalled an error when looked up in a package
+  where it is accessible. Its `:package` and `:package-name` now answer `NIL`,
+  and its other parts answer as usual. Its parts can't be set, and the error
+  says why.
+- Looking up an index, or a list or vector of indices, in an endless series
+  never returned. It now ends by the largest index.
+- The README said that association lists don't support lookup by keyword. A
+  keyword finds a pair stored under that keyword.
+- The docstrings were checked against the code. Those of `ref`, `$` and `%ref`
+  now say what a key may be, what a missing one answers, and that `ref` and
+  `$` are SETF-able; several internal ones left out an error, a `NIL` answer
+  or a limit.
+
+### Changed
+
+These calls answer differently as a result:
+
+- `($ symbol "NAME")` and `(setf ($ symbol "NAME") value)` no longer signal an
+  error.
+- `($ package "NAME")` no longer signals an error, or, on SBCL, answers
+  `:NOT-SERIES-ELEMENTS`.
+- `($ table :missing "KEY")` answers `NIL` in place of an error, as
+  `($ table :missing :key)` already did.
+- `($ nil :key)` always answers `NIL`. The property list of the symbol `NIL`
+  can still be read through its package.
+- `($ '(:a nil a 7) 'a)` answers `NIL`, not 7.
+- `($ package symbol)` no longer signals an error for a symbol with no home
+  package.
+- `($ series index)` and `($ series indices)` answer for an endless series.
+- A package that uses this one and has its own symbol `series-ref`,
+  `series-ref-all` or `series-ref-if` has to shadow it.
+- A program that defined its own methods on `%ref` for a symbol or a package
+  and a string, or for `null`, replaces the library's.
+
 ## [1.2.0] - 2026-12-15
 
 generalized-reference now depends only on closer-mop, alexandria and series,

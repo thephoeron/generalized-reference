@@ -12,8 +12,10 @@
 (push (uiop:getcwd) asdf:*central-registry*)
 (ql:quickload "generalized-reference/test" :silent t)
 (in-package :generalized-reference)
-(defparameter *source* (asdf:system-relative-pathname "generalized-reference" "generalized-reference.lisp"))
+(defparameter *source* (asdf:system-relative-pathname "generalized-reference" "generalized-reference.lisp")
+  "The library's source file, loaded again after each break.")
 (defun restore ()
+  "Load the library's source again, and take out the names a break interned."
   (handler-bind ((warning #'muffle-warning)) (load *source*))
   ;; A break that interns leaves hostile names behind in this image: take them out.
   (dolist (p (list :keyword :generalized-reference-test :generalized-reference))
@@ -151,8 +153,77 @@
      (setf-containers))
     ("SETF through a pseudosymbol whose symbol is gone interns it again"
      (defun store-symbol (psym) (intern (pseudosymbol-name psym) (pseudosymbol-package-name psym)))
-     (setf-pseudosymbol-of-a-gone-symbol))))
+     (setf-pseudosymbol-of-a-gone-symbol))
+    ("NIL and a symbol read NIL's property list (1.2.0)"
+     (defmethod %ref ((store null) (key symbol)) (get store key))
+     (nil-is-the-empty-list))
+    ("NIL and a string read NIL's property list"
+     (defmethod %ref ((store null) (key string)) (get store (find-keyword key)))
+     (nil-is-the-empty-list))
+    ("SETF of NIL and a symbol writes NIL's property list (1.2.0)"
+     (defmethod (setf %ref) (value (store null) (key symbol)) (setf (get store key) value))
+     (setf-on-nil-itself))
+    ("SETF of NIL and a string writes NIL's property list"
+     (defmethod (setf %ref) (value (store null) (key string))
+       (setf (get store (intern key :keyword)) value))
+     (setf-on-nil-itself))
+    ("symbol property by string ignores case"
+     (defmethod %ref ((store symbol) (prop string)) (get store (find-keyword (string-upcase prop))))
+     (symbol-property-by-string))
+    ("SETF of a symbol property by string makes the symbol in *PACKAGE*"
+     (defmethod (setf %ref) (value (store symbol) (prop string)) (setf (get store (intern prop)) value))
+     (setf-symbol-property-by-string))
+    ("package symbol by string ignores case"
+     (defmethod %ref ((pkg package) (name string)) (%ref pkg (make-symbol (string-upcase name))))
+     (package-symbol-by-string))
+    ("plist keyword holding NIL gives way to the symbol (1.2.0)"
+     (defmethod %ref ((store list) (key symbol))
+       (cond ((property-list-p store)
+              (or (multiple-value-bind (keyword found) (find-keyword (symbol-name key))
+                    (and found (getf store keyword)))
+                  (getf store key)))
+             ((proper-alist-p store) (cdr (assoc key store)))
+             (t (let ((p (position key store :test #'equalp))) (and p (nthcdr p store))))))
+     (plist-with-keyword-and-symbol plist-keyword-holding-nil setf-plist-key-to-nil))
+    ("a symbol with no home package signals an error (1.2.0)"
+     (defun home-package-name (symbol) (package-name (symbol-package symbol)))
+     (package-symbol-without-home))
+    ("SERIES-REF answers the element after the index"
+     (series::defun series-ref (series index)
+       (declare (optimizable-series-function) (type (series t) series) (off-line-port series))
+       (subseries series (1+ index) (+ index 2)))
+     (series-ref-agrees series-lookups-fuse series-lookups-stop))
+    ("SERIES-REF-ALL answers everything up to the largest index"
+     (series::defun series-ref-all (series indices)
+       (declare (optimizable-series-function) (type (series t) series) (off-line-port series))
+       (subseries series 0 (1+ (reduce #'max indices :initial-value -1))))
+     (series-ref-all-agrees series-lookups-fuse series-lookups-stop))
+    ("SERIES-REF-ALL reads on after the largest index"
+     (series::defun series-ref-all (series indices)
+       (declare (optimizable-series-function) (type (series t) series) (off-line-port series 0))
+       (choose (mask (scan 'list (coerce indices 'list))) series))
+     (series-lookups-stop))
+    ("SERIES-REF-IF answers what the function refuses"
+     (series::defun series-ref-if (series predicate)
+       (declare (optimizable-series-function) (type (series t) series) (off-line-port series))
+       (choose-if (lambda (element) (not (cl:funcall predicate element))) series))
+     (series-ref-if-agrees series-lookups-fuse))
+    ("SERIES-REF defined without SERIES knowing it"
+     (series::defun series-ref (series index) (subseries series index (1+ index)))
+     (series-lookups-fuse))
+    ("series index read past the element found (1.2.0)"
+     (defmethod %ref ((store structure-object) (index integer))
+       (if (series-p store) (choose (mask (scan (list index))) store) :not-series-element))
+     (series-lookups-stop))
+    ("series indices read past the last (1.2.0)"
+     (defmethod %ref ((store structure-object) (indices sequence))
+       (if (series-p store) (choose (mask (scan indices)) store) :not-series-elements))
+     (series-lookups-stop)))
+  "Each break: its name, the form that makes it, and the tests that should
+catch it.")
 (defun verdicts (tests &optional (seed 20261215))
+  "Run TESTS, named by symbols of any package, from SEED: a list of each
+test's name and verdict."
   (let ((report (cl-falsify:run (mapcar (lambda (n) (find-symbol (symbol-name n) :generalized-reference-test)) tests)
                                 :seed seed :print nil)))
     (mapcar (lambda (r) (list (cl-falsify:result-name r) (cl-falsify:result-verdict r)))

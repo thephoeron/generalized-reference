@@ -4,7 +4,8 @@
 (in-package :cl-user)
 
 (defpackage generalized-reference/asdf
-  (:use cl asdf uiop))
+  (:use cl asdf uiop)
+  (:documentation "The system definitions of GENERALIZED-REFERENCE and its tests."))
 
 (in-package :generalized-reference/asdf)
 
