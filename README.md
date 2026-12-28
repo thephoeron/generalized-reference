@@ -76,6 +76,14 @@ When a symbol or string names nothing, `ref` interns nothing: it answers
 To extend for your custom data types, specialize the generic function `%ref`,
 and `(setf %ref)` to make them SETF-able.
 
+## User Manual
+
+The [GENERALIZED-REFERENCE User Manual](https://thephoeron.github.io/generalized-reference/)
+covers each kind of container, setting places, and support for your own types,
+and has an [API reference](https://thephoeron.github.io/generalized-reference/api-reference.html)
+with an entry for each of the four exported names. Its sources are in
+[`docs/`](docs/index.md).
+
 ## Examples
 
 In your favourite REPL:
@@ -294,8 +302,8 @@ build on CLASP CL 1.0.0; these have not been rechecked since.
 Releases 1.0.4 (bug fixes, the cl-falsify test suite and CI), 1.1.0 (SETF
 of `ref` and `$`) and 1.2.0 (fewer dependencies, more Lisps in CI) were
 written by Claude (Anthropic's AI model), orchestrated
-by "the Phoeron" Colin J.E. Lupton, who maintains the library. See
-[CHANGELOG.md](./CHANGELOG.md).
+by "the Phoeron" Colin J.E. Lupton, who maintains the library. Claude
+also wrote the user manual. See [CHANGELOG.md](./CHANGELOG.md).
 
 ## License
 
