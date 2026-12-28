@@ -95,7 +95,21 @@
       (expect-equal (getf props (find (symbol-name probe) +keys+ :key #'symbol-name :test #'string=))
                     (ref symbol probe)))))
 
+(deftest symbol-property-by-string
+    (:suite containers :trials 150 :evidence (:max-failure-rate 1/50)
+     :claim "A symbol and a string answer GET's value for the keyword of that name, with its case; before 1.3.0 this signalled an error")
+  (with-factors ((props (plists +keys+)) (key (one-of +keys+)))
+    (let ((symbol (make-symbol "SPECIMEN")))
+      (setf (symbol-plist symbol) props)
+      (expect-equal (getf props key) (ref symbol (symbol-name key)))
+      (expect-equal nil (ref symbol (string-downcase (symbol-name key)))
+                    :description "a lower-case name matches no keyword"))))
+
 (deftest symbol-property-known-answers (:suite containers :claim "Symbol properties by hand")
   (expect-equal :red (ref 'generalized-reference-fixture:both :colour))
   (expect-equal 3 (ref 'generalized-reference-fixture:both 'size))
-  (expect-equal nil (ref 'generalized-reference-fixture:both (make-symbol "%GR-NO-SUCH-KEYWORD"))))
+  (expect-equal nil (ref 'generalized-reference-fixture:both (make-symbol "%GR-NO-SUCH-KEYWORD")))
+  (expect-equal 3 (ref 'generalized-reference-fixture:both "SIZE"))
+  (expect-equal nil (ref (make-hash-table) :missing "SIZE")
+                :description "a string below a missing hash key answers as a symbol does"))
+

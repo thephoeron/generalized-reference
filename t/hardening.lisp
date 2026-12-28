@@ -16,6 +16,7 @@
       (expect-equal nil (ref '(:alpha 1) (make-symbol name)))
       (expect-equal nil (ref (ref pkg 'generalized-reference-fixture:both) name))
       (expect-equal nil (ref 'generalized-reference-fixture:both (make-symbol name)))
+      (expect-equal nil (ref 'generalized-reference-fixture:both name))
       (expect-signals error (ref (make-instance 'specimen) name))
       (expect-equal nil (find-symbol name :keyword) :description "nothing new in KEYWORD")
       (expect-equal nil (find-symbol name) :description "nothing new in *PACKAGE*"))))

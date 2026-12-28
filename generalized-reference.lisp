@@ -184,6 +184,11 @@ method applicable to OBJECT, as a slot reader is."
   (multiple-value-bind (keyword found) (find-keyword (symbol-name prop))
     (and found (get store keyword))))
 
+(defmethod %ref ((store symbol) (prop string))
+  "The property of STORE under the keyword named PROP, or NIL."
+  (multiple-value-bind (keyword found) (find-keyword prop)
+    (and found (get store keyword))))
+
 (defmethod %ref ((store structure-object) (selection structure-object))
   (if (series-p store)
       (choose (mask selection) store)
@@ -287,6 +292,10 @@ OBJECT, so it can be used as the slot's writer."
 
 (defmethod (setf %ref) (value (store symbol) (prop symbol))
   (setf (get store (intern (symbol-name prop) :keyword)) value))
+
+(defmethod (setf %ref) (value (store symbol) (prop string))
+  "Set the property of STORE under the keyword named PROP, made if missing."
+  (setf (get store (intern prop :keyword)) value))
 
 (defmethod (setf %ref) (value (store structure-object) key)
   (declare (ignore value key))

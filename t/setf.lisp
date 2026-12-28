@@ -90,6 +90,24 @@ REF must not call it."
       (expect-equal (list value value value value)
                     (list ($ hash "key") ($ vector i) ($ array (list i j)) ($ symbol 'colour))))))
 
+(deftest setf-symbol-property-by-string
+    (:suite setf-places :trials 150 :evidence (:max-failure-rate 1/50)
+     :claim "A symbol's property is set by string under the keyword of that name, which is made if it doesn't exist, and nothing is made in *PACKAGE*")
+  (with-factors ((name (hostile-names)) (value (values-gen)))
+    (let ((symbol (make-symbol "SPECIMEN"))
+          (*package* (find-package :generalized-reference-test)))
+      (setf (symbol-plist symbol) (list :alpha 0))
+      (unwind-protect
+           (progn
+             (expect-equal value (setf ($ symbol "ALPHA") value))
+             (expect-equal (list :alpha value) (symbol-plist symbol) :description "changed in place")
+             (setf ($ symbol name) value)
+             (expect-equal value (get symbol (find-symbol name :keyword)))
+             (expect-equal value ($ symbol name))
+             (expect-equal nil (find-symbol name) :description "nothing new in *PACKAGE*"))
+        (let ((keyword (find-symbol name :keyword)))
+          (when keyword (unintern keyword :keyword)))))))
+
 (deftest setf-object-slots
     (:suite setf-places :claim "A slot is set through its writer when a SETF generic function applies, else with SLOT-VALUE; a same-named function that isn't one is never called; a string names a slot from any package")
   (let ((w (fresh-writable)))

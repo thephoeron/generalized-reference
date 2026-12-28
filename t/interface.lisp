@@ -84,8 +84,5 @@ with a decoy beside it."
     (let* ((key-symbol (if (eq container :object) 'hidden 'gamma))
            (store (container-holding container key-symbol value))
            (key (if (eq key-form :symbol) key-symbol (symbol-name key-symbol))))
-      (if (and (eq container :symbol-plist) (eq key-form :string))
-          ;; No method takes a symbol and a string: the README promises none.
-          (expect-signals error (ref store key))
-          (let ((*package* (find-package :generalized-reference-test)))
-            (expect-equal value (ref store key)))))))
+      (let ((*package* (find-package :generalized-reference-test)))
+        (expect-equal value (ref store key))))))
