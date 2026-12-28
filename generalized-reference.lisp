@@ -102,6 +102,11 @@ method applicable to OBJECT, as a slot reader is."
           :function (if (fboundp the-sym) (symbol-function the-sym) :not-bound)
           :plist (symbol-plist the-sym)))))
 
+(defmethod %ref ((pkg package) (name string))
+  "The pseudosymbol of the symbol named NAME in PKG, or :NOT-FOUND."
+  ;; The method above uses only the symbol's name, and MAKE-SYMBOL interns nothing.
+  (%ref pkg (make-symbol name)))
+
 (defmethod %ref ((psym pseudosymbol) (sym symbol))
   (case (find-keyword (symbol-name sym))
     (:name (pseudosymbol-name psym))

@@ -170,7 +170,10 @@
      (symbol-property-by-string))
     ("SETF of a symbol property by string makes the symbol in *PACKAGE*"
      (defmethod (setf %ref) (value (store symbol) (prop string)) (setf (get store (intern prop)) value))
-     (setf-symbol-property-by-string))))
+     (setf-symbol-property-by-string))
+    ("package symbol by string ignores case"
+     (defmethod %ref ((pkg package) (name string)) (%ref pkg (make-symbol (string-upcase name))))
+     (package-symbol-by-string))))
 (defun verdicts (tests &optional (seed 20261215))
   (let ((report (cl-falsify:run (mapcar (lambda (n) (find-symbol (symbol-name n) :generalized-reference-test)) tests)
                                 :seed seed :print nil)))

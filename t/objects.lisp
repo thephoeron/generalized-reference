@@ -89,6 +89,37 @@
              (expect (not (eq :not-bound (ref psym :function)))))
             (t (expect (eql (symbol-function symbol) (ref psym :function))))))))
 
+(deftest package-symbol-by-string
+    (:suite objects :trials 150 :evidence (:max-failure-rate 1/50)
+     :claim "A package and a string answer the same parts as the package and the symbol of that name; before 1.3.0 this signalled an error or answered :NOT-SERIES-ELEMENTS")
+  (with-factors ((symbol (cl-symbols)))
+    (let* ((pkg (find-package :common-lisp))
+           (by-symbol (ref pkg symbol))
+           (by-string (ref pkg (symbol-name symbol))))
+      (dolist (part '(:name :package-name :package :value))
+        (expect (equal (ref by-symbol part) (ref by-string part)) "same part"))
+      (expect-equal (eq :not-bound (ref by-symbol :function))
+                    (eq :not-bound (ref by-string :function)))
+      ;; A name such as "+" has no case to change.
+      (when (some #'upper-case-p (symbol-name symbol))
+        (expect-equal :not-found (ref pkg (string-downcase (symbol-name symbol)))
+                      :description "the name is case-sensitive")))))
+
+(deftest package-string-known-answers
+    (:suite objects :claim "A string finds a package's external, internal and inherited symbols, and answers :NOT-FOUND for a name it doesn't have")
+  (let* ((pkg (find-package :generalized-reference-fixture))
+         (internal (intern "%GR-INTERNAL" pkg)))
+    (unwind-protect
+         (progn
+           (setf (get internal :colour) :green)
+           (expect-equal :both-value (ref pkg "BOTH" :value))
+           (expect-equal 3 (ref pkg "BOTH" "SIZE"))
+           (expect-equal :green (ref pkg "%GR-INTERNAL" :colour) :description "internal")
+           (expect-equal "CAR" (ref pkg "CAR" :name) :description "inherited")
+           (expect-equal :not-found (ref pkg "%GR-NO-SUCH-SYMBOL")))
+      (setf (symbol-plist internal) nil)
+      (unintern internal pkg))))
+
 (deftest package-known-answers (:suite objects :claim "The fixture package's symbols give their cells and properties by hand")
   (let ((pkg (find-package :generalized-reference-fixture)))
     (expect-equal 42 (ref pkg 'generalized-reference-fixture:bound-only :value))
